@@ -1,57 +1,234 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Role = "RECEPTION" | "DOCTOR" | "LAB" | "PHARMACY" | "MANAGEMENT";
+type VisitStatus = "waiting_doctor" | "in_lab" | "report_ready" | "at_pharmacy" | "completed";
+type LabStatus = "waiting" | "testing" | "done";
+type ResultFlag = "Normal" | "High" | "Low";
+type DateRange = "today" | "week" | "month" | "custom";
 
-const roles: Record<Role, { label: string; className: string; summary: string; tasks: string[] }> = {
+interface LabOrder {
+  id: string;
+  test: string;
+  status: LabStatus;
+  result: string;
+  flag: ResultFlag;
+}
+
+interface PrescriptionItem {
+  medicine: string;
+  dosage: string;
+  timing: string;
+  days: number;
+}
+
+interface Patient {
+  id: string;
+  patientCode: string;
+  visitCode: string;
+  name: string;
+  age: number;
+  gender: string;
+  phone: string;
+  place: string;
+  department: string;
+  doctor: string;
+  complaint: string;
+  history: string;
+  diagnosis: string;
+  notes: string;
+  status: VisitStatus;
+  visitDate: string;
+  time: string;
+  labOrders: LabOrder[];
+  prescription: PrescriptionItem[];
+}
+
+interface StaffUser {
+  displayName: string;
+  username?: string;
+  role?: string;
+}
+
+const roles: Record<Role, { label: string; icon: string; className: string; headline: string; summary: string }> = {
   RECEPTION: {
     label: "Reception",
+    icon: "🪪",
     className: "theme-reception",
-    summary: "Register patients, create OP visits, and send patients to doctors.",
-    tasks: ["Register patient", "Search patient", "Today's OP visits"],
+    headline: "Register. Assign. Move the queue.",
+    summary: "Create the patient ID, print-ready OP slip, and send each visit to the right doctor.",
   },
   DOCTOR: {
     label: "Doctor",
+    icon: "🩺",
     className: "theme-doctor",
-    summary: "See your queue, order lab tests, review reports, and prescribe medicines.",
-    tasks: ["Waiting patients", "Reports ready", "Completed today"],
+    headline: "The queue, without the clutter.",
+    summary: "Review the complaint, order tests, see reports, and prescribe from one clear screen.",
   },
   LAB: {
     label: "Lab",
+    icon: "🧪",
     className: "theme-lab",
-    summary: "Simple test flow: Waiting, Testing, Done.",
-    tasks: ["Waiting tests", "Testing", "Done today"],
+    headline: "Waiting. Testing. Done.",
+    summary: "Only the patient, visit, and test needed for the job. Nothing extra to confuse the technician.",
   },
   PHARMACY: {
     label: "Pharmacy",
+    icon: "💊",
     className: "theme-pharmacy",
-    summary: "Verify prescriptions, dispense medicines, and complete visits.",
-    tasks: ["Prescriptions waiting", "Dispensed today", "Search visit"],
+    headline: "Verify the visit. Give the medicines.",
+    summary: "A focused prescription checklist that completes the visit when dispensing is done.",
   },
   MANAGEMENT: {
     label: "Management",
+    icon: "📊",
     className: "theme-management",
-    summary: "View reports and export hospital data without opening the database.",
-    tasks: ["Today", "This month", "Export Excel"],
+    headline: "Hospital activity, at a glance.",
+    summary: "Filter visits and prepare Excel, CSV, or print/PDF reports without opening the database.",
   },
 };
 
+const departments = ["General Medicine", "Paediatrics", "Gynaecology", "Orthopaedics"];
+const doctorsByDepartment: Record<string, string[]> = {
+  "General Medicine": ["Dr. Asha Rao", "Dr. Vikram Reddy"],
+  Paediatrics: ["Dr. Meena Nair"],
+  Gynaecology: ["Dr. Kavitha Menon"],
+  Orthopaedics: ["Dr. Arjun Shetty"],
+};
+const labCatalog = ["CBC", "Fasting Blood Sugar", "HbA1c", "Serum Creatinine", "Lipid Profile", "Urine Routine", "ECG", "X-Ray Chest"];
+const medicineCatalog = ["Paracetamol 500 mg", "Amoxicillin 500 mg", "Cetirizine 10 mg", "Omeprazole 20 mg", "Metformin 500 mg", "ORS Sachet"];
+
+const statusLabels: Record<VisitStatus, string> = {
+  waiting_doctor: "Waiting for doctor",
+  in_lab: "In lab",
+  report_ready: "Report ready",
+  at_pharmacy: "At pharmacy",
+  completed: "Completed",
+};
+
+function dateDaysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+const seedPatients: Patient[] = [
+  {
+    id: "p1", patientCode: "P-1001", visitCode: "V-5001", name: "Ramesh Kumar", age: 46, gender: "Male",
+    phone: "98765 41001", place: "Kukatpally", department: "General Medicine", doctor: "Dr. Asha Rao",
+    complaint: "Fever and body pain since yesterday", history: "No known allergy. BP checked at reception: 128/82.",
+    diagnosis: "", notes: "", status: "waiting_doctor", visitDate: dateDaysAgo(0), time: "09:10",
+    labOrders: [], prescription: [],
+  },
+  {
+    id: "p2", patientCode: "P-1002", visitCode: "V-5002", name: "Sunitha Devi", age: 34, gender: "Female",
+    phone: "98765 41002", place: "Miyapur", department: "Gynaecology", doctor: "Dr. Kavitha Menon",
+    complaint: "Lower abdominal pain", history: "Last visit two months ago. No current medication recorded.",
+    diagnosis: "Under evaluation", notes: "Review after lab report.", status: "in_lab", visitDate: dateDaysAgo(0), time: "09:25",
+    labOrders: [
+      { id: "l1", test: "CBC", status: "waiting", result: "", flag: "Normal" },
+      { id: "l2", test: "Urine Routine", status: "testing", result: "", flag: "Normal" },
+    ],
+    prescription: [],
+  },
+  {
+    id: "p3", patientCode: "P-1003", visitCode: "V-5003", name: "Imran Shaik", age: 58, gender: "Male",
+    phone: "98765 41003", place: "Hafeezpet", department: "General Medicine", doctor: "Dr. Vikram Reddy",
+    complaint: "Diabetes follow-up and tiredness", history: "Known diabetes. Takes Metformin regularly.",
+    diagnosis: "Type 2 diabetes — review control", notes: "Discuss diet and repeat HbA1c in three months.",
+    status: "report_ready", visitDate: dateDaysAgo(0), time: "09:40",
+    labOrders: [
+      { id: "l3", test: "Fasting Blood Sugar", status: "done", result: "146 mg/dL", flag: "High" },
+      { id: "l4", test: "HbA1c", status: "done", result: "7.8%", flag: "High" },
+    ],
+    prescription: [{ medicine: "Metformin 500 mg", dosage: "1 tablet", timing: "Morning + Night", days: 30 }],
+  },
+  {
+    id: "p4", patientCode: "P-1004", visitCode: "V-5004", name: "Ananya Rao", age: 9, gender: "Female",
+    phone: "98765 41004", place: "Nizampet", department: "Paediatrics", doctor: "Dr. Meena Nair",
+    complaint: "Cold, cough, and mild fever", history: "Vaccinations up to date. Weight 28 kg.",
+    diagnosis: "Upper respiratory infection", notes: "Return if fever continues beyond two days.",
+    status: "at_pharmacy", visitDate: dateDaysAgo(0), time: "10:05",
+    labOrders: [],
+    prescription: [
+      { medicine: "Paracetamol 500 mg", dosage: "½ tablet", timing: "Morning + Night", days: 3 },
+      { medicine: "Cetirizine 10 mg", dosage: "½ tablet", timing: "Night", days: 3 },
+    ],
+  },
+  {
+    id: "p5", patientCode: "P-1005", visitCode: "V-5005", name: "Lakshmi Prasanna", age: 67, gender: "Female",
+    phone: "98765 41005", place: "Bachupally", department: "Orthopaedics", doctor: "Dr. Arjun Shetty",
+    complaint: "Right knee pain while walking", history: "Pain increased over three weeks. No recent fall.",
+    diagnosis: "Knee osteoarthritis — clinical review", notes: "Physiotherapy advice given.",
+    status: "completed", visitDate: dateDaysAgo(0), time: "08:45",
+    labOrders: [{ id: "l5", test: "X-Ray Chest", status: "done", result: "No acute finding", flag: "Normal" }],
+    prescription: [{ medicine: "Paracetamol 500 mg", dosage: "1 tablet", timing: "Morning + Night", days: 5 }],
+  },
+  {
+    id: "p6", patientCode: "P-1006", visitCode: "V-5006", name: "Suresh Babu", age: 52, gender: "Male",
+    phone: "98765 41006", place: "Chandanagar", department: "General Medicine", doctor: "Dr. Asha Rao",
+    complaint: "Acidity and burning sensation", history: "Symptoms after meals. No vomiting.",
+    diagnosis: "Acid reflux", notes: "Avoid late heavy meals.", status: "completed", visitDate: dateDaysAgo(3), time: "11:15",
+    labOrders: [], prescription: [{ medicine: "Omeprazole 20 mg", dosage: "1 capsule", timing: "Morning", days: 14 }],
+  },
+  {
+    id: "p7", patientCode: "P-1007", visitCode: "V-5007", name: "Farhana Begum", age: 29, gender: "Female",
+    phone: "98765 41007", place: "Lingampally", department: "General Medicine", doctor: "Dr. Vikram Reddy",
+    complaint: "Sore throat and fever", history: "No known drug allergy.", diagnosis: "Tonsillitis", notes: "Warm fluids and rest.",
+    status: "completed", visitDate: dateDaysAgo(12), time: "12:20", labOrders: [],
+    prescription: [{ medicine: "Amoxicillin 500 mg", dosage: "1 capsule", timing: "Morning + Afternoon + Night", days: 5 }],
+  },
+  {
+    id: "p8", patientCode: "P-1008", visitCode: "V-5008", name: "Kiran Reddy", age: 41, gender: "Male",
+    phone: "98765 41008", place: "Pragathi Nagar", department: "General Medicine", doctor: "Dr. Asha Rao",
+    complaint: "Routine health check", history: "Family history of diabetes.", diagnosis: "", notes: "",
+    status: "waiting_doctor", visitDate: dateDaysAgo(0), time: "10:30", labOrders: [], prescription: [],
+  },
+];
+
+function downloadFile(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value: string | number) {
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
+
 export default function App() {
   const [role, setRole] = useState<Role>("RECEPTION");
-  const [apiStatus, setApiStatus] = useState("Checking API...");
+  const [patients, setPatients] = useState<Patient[]>(seedPatients);
+  const [selectedPatientId, setSelectedPatientId] = useState("p1");
+  const [notice, setNotice] = useState("Sample frontend preview is ready. Try the full patient flow across the role screens.");
+  const [apiStatus, setApiStatus] = useState("Checking API…");
+  const [staffUser, setStaffUser] = useState<StaffUser | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const selected = roles[role];
+  const [loginMessage, setLoginMessage] = useState("");
+
+  const selectedPatient = patients.find((patient) => patient.id === selectedPatientId) ?? patients[0];
+  const selectedRole = roles[role];
 
   useEffect(() => {
     fetch("/api/health")
-      .then((response) => (response.ok ? setApiStatus("API connected") : setApiStatus("API not ready")))
+      .then((response) => setApiStatus(response.ok ? "API connected" : "API not ready"))
       .catch(() => setApiStatus("API offline"));
+    fetch("/api/auth/me", { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        setStaffUser(data.user);
+      })
+      .catch(() => undefined);
   }, []);
 
-  async function login(event: React.FormEvent) {
+  async function login(event: FormEvent) {
     event.preventDefault();
-    setMessage("Logging in...");
+    setLoginMessage("Logging in…");
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
@@ -60,74 +237,748 @@ export default function App() {
         body: JSON.stringify({ username, password }),
       });
       const data = await response.json();
-      setMessage(response.ok ? `Welcome, ${data.user.displayName}` : data.error ?? "Login failed");
+      if (!response.ok) {
+        setLoginMessage(data.error ?? "Login failed");
+        return;
+      }
+      setStaffUser(data.user);
+      setPassword("");
+      setShowLogin(false);
+      setLoginMessage(`Welcome, ${data.user.displayName}`);
     } catch {
-      setMessage("Cannot reach the hospital server.");
+      setLoginMessage("Cannot reach the hospital server.");
     }
   }
 
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
+    setStaffUser(null);
+    setLoginMessage("Logged out.");
+  }
+
+  function updatePatient(id: string, updater: (patient: Patient) => Patient) {
+    setPatients((current) => current.map((patient) => (patient.id === id ? updater(patient) : patient)));
+  }
+
+  const counts = useMemo(
+    () => ({
+      waiting: patients.filter((patient) => patient.status === "waiting_doctor").length,
+      lab: patients.filter((patient) => patient.status === "in_lab").length,
+      reports: patients.filter((patient) => patient.status === "report_ready").length,
+      pharmacy: patients.filter((patient) => patient.status === "at_pharmacy").length,
+      completed: patients.filter((patient) => patient.status === "completed").length,
+    }),
+    [patients],
+  );
+
   return (
-    <main className={`shell ${selected.className}`}>
+    <main className={`shell ${selectedRole.className}`}>
       <header className="topbar">
-        <div>
-          <strong>Hospital Project</strong>
-          <span>Offline patient-flow system</span>
+        <a className="brand" href="#top" aria-label="Hospital Project home">
+          <span className="brand-mark" aria-hidden="true">+</span>
+          <span>
+            <strong>Hospital Project</strong>
+            <small>Offline patient-flow system</small>
+          </span>
+        </a>
+        <div className="topbar-actions">
+          <span className={`api-pill ${apiStatus === "API connected" ? "online" : ""}`}>
+            <span aria-hidden="true">●</span> {apiStatus}
+          </span>
+          {staffUser ? (
+            <>
+              <span className="staff-chip">👤 {staffUser.displayName}</span>
+              <button type="button" className="button secondary" onClick={logout}>Log out</button>
+            </>
+          ) : (
+            <button type="button" className="button secondary" onClick={() => setShowLogin((value) => !value)} aria-expanded={showLogin}>
+              Staff login
+            </button>
+          )}
         </div>
-        <span className="status">{apiStatus}</span>
       </header>
 
-      <section className="layout">
-        <aside className="panel">
-          <h1>Staff login</h1>
-          <p>Use your individual hospital account. Department access is checked by the server.</p>
-          <form onSubmit={login} className="form">
+      {showLogin && !staffUser && (
+        <section className="login-strip" aria-label="Staff login">
+          <div>
+            <p className="eyebrow">Real staff login</p>
+            <h2>Sign in to the hospital server</h2>
+            <p>Login and API health are connected. Department workflows below still use sample frontend data.</p>
+          </div>
+          <form className="login-form" onSubmit={login}>
             <label>
               Username
-              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required />
             </label>
             <label>
               Password
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-              />
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
             </label>
-            <button type="submit">Log in</button>
+            <button type="submit" className="button primary">Log in</button>
           </form>
-          {message && <p className="message">{message}</p>}
-
-          <h2>Preview role screens</h2>
-          <div className="role-grid">
-            {(Object.keys(roles) as Role[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={item === role ? "role-button active" : "role-button"}
-                onClick={() => setRole(item)}
-              >
-                {roles[item].label}
-              </button>
-            ))}
-          </div>
-          <p className="note">Preview only. Real access requires staff login.</p>
-        </aside>
-
-        <section className="panel workspace">
-          <p className="eyebrow">{selected.label}</p>
-          <h2>{selected.summary}</h2>
-          <div className="cards">
-            {selected.tasks.map((task) => (
-              <article key={task} className="card">
-                <h3>{task}</h3>
-                <p>Module foundation ready for the next build milestone.</p>
-                <button type="button">Open</button>
-              </article>
-            ))}
-          </div>
+          {loginMessage && <p className="form-message" role="status">{loginMessage}</p>}
         </section>
+      )}
+
+      <section className="hero" id="top">
+        <div>
+          <p className="eyebrow">Frontend preview · Sample data</p>
+          <h1>{selectedRole.headline}</h1>
+          <p className="hero-copy">{selectedRole.summary}</p>
+        </div>
+        <aside className="hero-card" aria-label="Preview status">
+          <strong>What is connected?</strong>
+          <ul>
+            <li>✅ Staff login and API health</li>
+            <li>🧪 Department screens use sample data</li>
+            <li>🔌 Backend connects module by module next</li>
+          </ul>
+        </aside>
       </section>
+
+      <nav className="role-nav" aria-label="Department screens">
+        {(Object.keys(roles) as Role[]).map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={`role-tab ${item === role ? "active" : ""}`}
+            onClick={() => setRole(item)}
+            aria-pressed={item === role}
+          >
+            <span aria-hidden="true">{roles[item].icon}</span>
+            <span>{roles[item].label}</span>
+            <small>{roleCount(item, counts, patients)}</small>
+          </button>
+        ))}
+      </nav>
+
+      <div className="notice" role="status" aria-live="polite">{notice}</div>
+
+      <section className="workspace" aria-label={`${selectedRole.label} workspace`}>
+        {role === "RECEPTION" && (
+          <Reception
+            patients={patients}
+            selectedPatient={selectedPatient}
+            onSelect={setSelectedPatientId}
+            onAdd={(patient) => {
+              setPatients((current) => [patient, ...current]);
+              setSelectedPatientId(patient.id);
+              setNotice(`${patient.name} registered as ${patient.patientCode} · ${patient.visitCode}. Sent to ${patient.doctor}.`);
+            }}
+          />
+        )}
+        {role === "DOCTOR" && (
+          <Doctor
+            patients={patients}
+            selectedPatient={selectedPatient}
+            onSelect={setSelectedPatientId}
+            updatePatient={updatePatient}
+            setNotice={setNotice}
+          />
+        )}
+        {role === "LAB" && <Lab patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
+        {role === "PHARMACY" && <Pharmacy patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
+        {role === "MANAGEMENT" && <Management patients={patients} setNotice={setNotice} />}
+      </section>
+
+      <footer>
+        <span>Hospital Project · Local-first by design</span>
+        <span>Sample patients only — do not enter real patient data in this preview.</span>
+      </footer>
     </main>
+  );
+}
+
+function roleCount(role: Role, counts: Record<string, number>, patients: Patient[]) {
+  if (role === "RECEPTION") return `${patients.filter((patient) => patient.visitDate === dateDaysAgo(0)).length} today`;
+  if (role === "DOCTOR") return `${counts.waiting + counts.reports} action`;
+  if (role === "LAB") return `${counts.lab} in lab`;
+  if (role === "PHARMACY") return `${counts.pharmacy} waiting`;
+  return `${counts.completed} completed`;
+}
+
+function StatusBadge({ status }: { status: VisitStatus }) {
+  return <span className={`badge status-${status}`}>{statusLabels[status]}</span>;
+}
+
+function PatientLine({ patient }: { patient: Patient }) {
+  return (
+    <>
+      <strong>{patient.name}</strong>
+      <span>{patient.patientCode} · {patient.visitCode} · {patient.age} yrs · {patient.gender}</span>
+      <span>{patient.department} · {patient.doctor} · {patient.time}</span>
+    </>
+  );
+}
+
+function Reception({
+  patients,
+  selectedPatient,
+  onSelect,
+  onAdd,
+}: {
+  patients: Patient[];
+  selectedPatient: Patient;
+  onSelect: (id: string) => void;
+  onAdd: (patient: Patient) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [form, setForm] = useState({
+    name: "", age: "", gender: "Female", phone: "", place: "", department: departments[0],
+    doctor: doctorsByDepartment[departments[0]][0], complaint: "",
+  });
+
+  const filtered = patients.filter((patient) => {
+    const text = `${patient.name} ${patient.patientCode} ${patient.visitCode} ${patient.phone} ${patient.place}`.toLowerCase();
+    return text.includes(search.toLowerCase()) && (statusFilter === "all" || patient.status === statusFilter);
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const nextNumber = Math.max(...patients.map((patient) => Number(patient.patientCode.replace("P-", ""))), 1000) + 1;
+    const now = new Date();
+    onAdd({
+      id: `p${Date.now()}`,
+      patientCode: `P-${nextNumber}`,
+      visitCode: `V-${nextNumber + 4000}`,
+      name: form.name.trim(),
+      age: Number(form.age),
+      gender: form.gender,
+      phone: form.phone.trim(),
+      place: form.place.trim(),
+      department: form.department,
+      doctor: form.doctor,
+      complaint: form.complaint.trim(),
+      history: "New OP registration. Doctor to add clinical history.",
+      diagnosis: "",
+      notes: "",
+      status: "waiting_doctor",
+      visitDate: dateDaysAgo(0),
+      time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }),
+      labOrders: [],
+      prescription: [],
+    });
+    setForm({ ...form, name: "", age: "", phone: "", place: "", complaint: "" });
+  }
+
+  return (
+    <div className="grid reception-grid">
+      <section className="panel">
+        <div className="section-heading">
+          <div><p className="eyebrow">New OP visit</p><h2>Register patient</h2></div>
+          <span className="step">Step 1</span>
+        </div>
+        <form className="form-grid" onSubmit={submit}>
+          <label className="wide">Patient name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Full name" /></label>
+          <label>Age<input required min="0" max="120" type="number" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} /></label>
+          <label>Gender
+            <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+              <option>Female</option><option>Male</option><option>Other</option>
+            </select>
+          </label>
+          <label>Phone<input required inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Mobile number" /></label>
+          <label>Place<input required value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} placeholder="Village / area" /></label>
+          <label>Department
+            <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value, doctor: doctorsByDepartment[e.target.value][0] })}>
+              {departments.map((department) => <option key={department}>{department}</option>)}
+            </select>
+          </label>
+          <label>Doctor
+            <select value={form.doctor} onChange={(e) => setForm({ ...form, doctor: e.target.value })}>
+              {doctorsByDepartment[form.department].map((doctor) => <option key={doctor}>{doctor}</option>)}
+            </select>
+          </label>
+          <label className="wide">Complaint<textarea required rows={3} value={form.complaint} onChange={(e) => setForm({ ...form, complaint: e.target.value })} placeholder="Why has the patient come today?" /></label>
+          <button className="button primary wide" type="submit">Register & send to doctor →</button>
+        </form>
+      </section>
+
+      <section className="panel">
+        <div className="section-heading">
+          <div><p className="eyebrow">Today&apos;s OP</p><h2>Patient queue</h2></div>
+          <span className="count">{filtered.length}</span>
+        </div>
+        <div className="toolbar">
+          <label className="search">Search<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, ID, phone, place" /></label>
+          <label>Status
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">All statuses</option>
+              {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="patient-list">
+          {filtered.map((patient) => (
+            <button key={patient.id} type="button" className={`patient-card ${patient.id === selectedPatient.id ? "selected" : ""}`} onClick={() => onSelect(patient.id)}>
+              <span className="patient-main"><PatientLine patient={patient} /></span>
+              <StatusBadge status={patient.status} />
+            </button>
+          ))}
+          {filtered.length === 0 && <p className="empty">No patients match this search.</p>}
+        </div>
+      </section>
+
+      <aside className="panel slip" aria-label="OP slip preview">
+        <p className="eyebrow">OP slip preview</p>
+        <div className="slip-card">
+          <div className="slip-head"><strong>Hospital Project</strong><span>OP Visit</span></div>
+          <dl>
+            <div><dt>Patient</dt><dd>{selectedPatient.name}</dd></div>
+            <div><dt>Patient ID</dt><dd>{selectedPatient.patientCode}</dd></div>
+            <div><dt>Visit ID</dt><dd>{selectedPatient.visitCode}</dd></div>
+            <div><dt>Age / Gender</dt><dd>{selectedPatient.age} / {selectedPatient.gender}</dd></div>
+            <div><dt>Department</dt><dd>{selectedPatient.department}</dd></div>
+            <div><dt>Doctor</dt><dd>{selectedPatient.doctor}</dd></div>
+            <div><dt>Time</dt><dd>{selectedPatient.visitDate} · {selectedPatient.time}</dd></div>
+          </dl>
+          <p className="slip-note">Please wait for your name to be called.</p>
+        </div>
+        <button type="button" className="button secondary full" onClick={() => window.print()}>Print slip preview</button>
+      </aside>
+    </div>
+  );
+}
+
+function Doctor({
+  patients,
+  selectedPatient,
+  onSelect,
+  updatePatient,
+  setNotice,
+}: {
+  patients: Patient[];
+  selectedPatient: Patient;
+  onSelect: (id: string) => void;
+  updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
+  setNotice: (message: string) => void;
+}) {
+  const [queueFilter, setQueueFilter] = useState<"action" | "all" | VisitStatus>("action");
+  const [selectedTests, setSelectedTests] = useState<string[]>([]);
+  const [draftPrescription, setDraftPrescription] = useState<PrescriptionItem[]>([
+    { medicine: medicineCatalog[0], dosage: "1 tablet", timing: "Morning + Night", days: 3 },
+  ]);
+
+  const queue = patients.filter((patient) => {
+    if (queueFilter === "all") return true;
+    if (queueFilter === "action") return patient.status === "waiting_doctor" || patient.status === "report_ready";
+    return patient.status === queueFilter;
+  });
+
+  function toggleTest(test: string) {
+    setSelectedTests((current) => current.includes(test) ? current.filter((item) => item !== test) : [...current, test]);
+  }
+
+  function sendToLab() {
+    if (selectedTests.length === 0) {
+      setNotice("Select at least one lab test before sending the patient to lab.");
+      return;
+    }
+    updatePatient(selectedPatient.id, (patient) => ({
+      ...patient,
+      status: "in_lab",
+      labOrders: [
+        ...patient.labOrders,
+        ...selectedTests.map((test, index) => ({
+          id: `l${Date.now()}-${index}`, test, status: "waiting" as LabStatus, result: "", flag: "Normal" as ResultFlag,
+        })),
+      ],
+    }));
+    setNotice(`${selectedPatient.name} sent to lab for ${selectedTests.join(", ")}.`);
+    setSelectedTests([]);
+  }
+
+  function sendToPharmacy() {
+    const items = draftPrescription.filter((item) => item.medicine && item.dosage && item.days > 0);
+    if (items.length === 0) {
+      setNotice("Add at least one medicine before sending the prescription to pharmacy.");
+      return;
+    }
+    updatePatient(selectedPatient.id, (patient) => ({ ...patient, status: "at_pharmacy", prescription: items }));
+    setNotice(`Prescription for ${selectedPatient.name} sent to pharmacy.`);
+  }
+
+  return (
+    <div className="grid doctor-grid">
+      <section className="panel">
+        <div className="section-heading"><div><p className="eyebrow">Doctor queue</p><h2>Patients</h2></div><span className="count">{queue.length}</span></div>
+        <div className="segmented" aria-label="Queue filter">
+          <button type="button" className={queueFilter === "action" ? "active" : ""} onClick={() => setQueueFilter("action")}>Needs action</button>
+          <button type="button" className={queueFilter === "waiting_doctor" ? "active" : ""} onClick={() => setQueueFilter("waiting_doctor")}>Waiting</button>
+          <button type="button" className={queueFilter === "report_ready" ? "active" : ""} onClick={() => setQueueFilter("report_ready")}>Reports</button>
+          <button type="button" className={queueFilter === "all" ? "active" : ""} onClick={() => setQueueFilter("all")}>All</button>
+        </div>
+        <div className="patient-list">
+          {queue.map((patient) => (
+            <button key={patient.id} type="button" className={`patient-card ${patient.id === selectedPatient.id ? "selected" : ""}`} onClick={() => onSelect(patient.id)}>
+              <span className="patient-main"><PatientLine patient={patient} /><span>{patient.complaint}</span></span>
+              <StatusBadge status={patient.status} />
+            </button>
+          ))}
+          {queue.length === 0 && <p className="empty">No patients in this queue.</p>}
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="patient-title">
+          <div><p className="eyebrow">{selectedPatient.patientCode} · {selectedPatient.visitCode}</p><h2>{selectedPatient.name}</h2></div>
+          <StatusBadge status={selectedPatient.status} />
+        </div>
+        <div className="fact-grid">
+          <div><span>Age / Gender</span><strong>{selectedPatient.age} · {selectedPatient.gender}</strong></div>
+          <div><span>Place</span><strong>{selectedPatient.place}</strong></div>
+          <div><span>Department</span><strong>{selectedPatient.department}</strong></div>
+          <div><span>Doctor</span><strong>{selectedPatient.doctor}</strong></div>
+        </div>
+        <div className="clinical-note"><strong>Complaint</strong><p>{selectedPatient.complaint}</p></div>
+        <div className="clinical-note"><strong>History summary</strong><p>{selectedPatient.history}</p></div>
+
+        {selectedPatient.labOrders.length > 0 && (
+          <div className="report-box">
+            <h3>Lab reports</h3>
+            {selectedPatient.labOrders.map((order) => (
+              <div className="report-row" key={order.id}>
+                <span>{order.test}</span>
+                <strong>{order.status === "done" ? `${order.result} · ${order.flag}` : order.status}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="form-grid">
+          <label className="wide">Diagnosis
+            <input value={selectedPatient.diagnosis} onChange={(e) => updatePatient(selectedPatient.id, (patient) => ({ ...patient, diagnosis: e.target.value }))} placeholder="Doctor diagnosis" />
+          </label>
+          <label className="wide">Consultation notes
+            <textarea rows={3} value={selectedPatient.notes} onChange={(e) => updatePatient(selectedPatient.id, (patient) => ({ ...patient, notes: e.target.value }))} placeholder="Advice, follow-up, warnings…" />
+          </label>
+        </div>
+
+        <h3 className="subheading">Order lab tests</h3>
+        <div className="check-grid">
+          {labCatalog.map((test) => (
+            <label key={test} className="check-card">
+              <input type="checkbox" checked={selectedTests.includes(test)} onChange={() => toggleTest(test)} />
+              <span>{test}</span>
+            </label>
+          ))}
+        </div>
+        <button type="button" className="button primary" onClick={sendToLab}>Send selected tests to lab →</button>
+
+        <h3 className="subheading">Prescription builder</h3>
+        <div className="prescription-editor">
+          {draftPrescription.map((item, index) => (
+            <div className="prescription-row" key={index}>
+              <label>Medicine
+                <select value={item.medicine} onChange={(e) => setDraftPrescription((rows) => rows.map((row, i) => i === index ? { ...row, medicine: e.target.value } : row))}>
+                  {medicineCatalog.map((medicine) => <option key={medicine}>{medicine}</option>)}
+                </select>
+              </label>
+              <label>Dosage<input value={item.dosage} onChange={(e) => setDraftPrescription((rows) => rows.map((row, i) => i === index ? { ...row, dosage: e.target.value } : row))} /></label>
+              <label>Timing
+                <select value={item.timing} onChange={(e) => setDraftPrescription((rows) => rows.map((row, i) => i === index ? { ...row, timing: e.target.value } : row))}>
+                  <option>Morning</option><option>Night</option><option>Morning + Night</option><option>Morning + Afternoon + Night</option><option>After food</option>
+                </select>
+              </label>
+              <label>Days<input type="number" min="1" max="90" value={item.days} onChange={(e) => setDraftPrescription((rows) => rows.map((row, i) => i === index ? { ...row, days: Number(e.target.value) } : row))} /></label>
+              <button type="button" className="button ghost" aria-label={`Remove medicine ${index + 1}`} onClick={() => setDraftPrescription((rows) => rows.filter((_, i) => i !== index))}>Remove</button>
+            </div>
+          ))}
+        </div>
+        <div className="action-row">
+          <button type="button" className="button secondary" onClick={() => setDraftPrescription((rows) => [...rows, { medicine: medicineCatalog[0], dosage: "1 tablet", timing: "Morning + Night", days: 3 }])}>+ Add medicine</button>
+          <button type="button" className="button primary" onClick={sendToPharmacy}>Send prescription to pharmacy →</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Lab({
+  patients,
+  updatePatient,
+  setNotice,
+}: {
+  patients: Patient[];
+  updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
+  setNotice: (message: string) => void;
+}) {
+  const orders = patients.flatMap((patient) => patient.labOrders.map((order) => ({ patient, order })));
+  const [selectedOrderId, setSelectedOrderId] = useState(orders.find(({ order }) => order.status !== "done")?.order.id ?? "");
+  const selected = orders.find(({ order }) => order.id === selectedOrderId) ?? orders[0];
+
+  function changeOrder(patientId: string, orderId: string, patch: Partial<LabOrder>) {
+    updatePatient(patientId, (patient) => {
+      const labOrders = patient.labOrders.map((order) => order.id === orderId ? { ...order, ...patch } : order);
+      const allDone = labOrders.length > 0 && labOrders.every((order) => order.status === "done");
+      return { ...patient, labOrders, status: allDone ? "report_ready" : "in_lab" };
+    });
+  }
+
+  const columns: { status: LabStatus; title: string; icon: string }[] = [
+    { status: "waiting", title: "Waiting", icon: "⏳" },
+    { status: "testing", title: "Testing", icon: "🧪" },
+    { status: "done", title: "Done", icon: "✅" },
+  ];
+
+  return (
+    <div className="grid lab-grid">
+      <section className="panel wide-panel">
+        <div className="section-heading"><div><p className="eyebrow">Simple lab flow</p><h2>Tests by stage</h2></div><span className="count">{orders.length}</span></div>
+        <div className="lab-columns">
+          {columns.map((column) => (
+            <div className="lab-column" key={column.status}>
+              <h3><span aria-hidden="true">{column.icon}</span> {column.title}</h3>
+              {orders.filter(({ order }) => order.status === column.status).map(({ patient, order }) => (
+                <button key={order.id} type="button" className={`lab-card ${selected?.order.id === order.id ? "selected" : ""}`} onClick={() => setSelectedOrderId(order.id)}>
+                  <strong>{order.test}</strong>
+                  <span>{patient.name}</span>
+                  <span>{patient.patientCode} · {patient.visitCode}</span>
+                  <span>{patient.age} yrs · {patient.gender} · {patient.department}</span>
+                  {order.status === "done" && <span>{order.result} · {order.flag}</span>}
+                </button>
+              ))}
+              {orders.every(({ order }) => order.status !== column.status) && <p className="empty">Nothing here.</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <aside className="panel">
+        <p className="eyebrow">Selected test</p>
+        {selected ? (
+          <>
+            <h2>{selected.order.test}</h2>
+            <div className="fact-grid single">
+              <div><span>Patient</span><strong>{selected.patient.name}</strong></div>
+              <div><span>Patient / Visit ID</span><strong>{selected.patient.patientCode} · {selected.patient.visitCode}</strong></div>
+              <div><span>Age / Gender</span><strong>{selected.patient.age} · {selected.patient.gender}</strong></div>
+              <div><span>Doctor</span><strong>{selected.patient.doctor}</strong></div>
+            </div>
+            {selected.order.status === "waiting" && (
+              <button type="button" className="button primary full" onClick={() => {
+                changeOrder(selected.patient.id, selected.order.id, { status: "testing" });
+                setNotice(`${selected.order.test} for ${selected.patient.name} moved to Testing.`);
+              }}>Start testing</button>
+            )}
+            {selected.order.status !== "done" && (
+              <div className="form-grid one">
+                <label>Result value
+                  <input value={selected.order.result} onChange={(e) => changeOrder(selected.patient.id, selected.order.id, { result: e.target.value })} placeholder="Example: 120 mg/dL" />
+                </label>
+                <fieldset>
+                  <legend>Result level</legend>
+                  <div className="segmented">
+                    {(["Normal", "High", "Low"] as ResultFlag[]).map((flag) => (
+                      <button key={flag} type="button" className={selected.order.flag === flag ? "active" : ""} onClick={() => changeOrder(selected.patient.id, selected.order.id, { flag })}>{flag}</button>
+                    ))}
+                  </div>
+                </fieldset>
+                <button type="button" className="button primary full" onClick={() => {
+                  if (!selected.order.result.trim()) {
+                    setNotice("Enter the result value before saving.");
+                    return;
+                  }
+                  changeOrder(selected.patient.id, selected.order.id, { status: "done" });
+                  setNotice(`${selected.order.test} result saved and sent to ${selected.patient.doctor}.`);
+                }}>Save & send to doctor ✓</button>
+              </div>
+            )}
+            {selected.order.status === "done" && <p className="success-box">✅ Result sent: {selected.order.result} · {selected.order.flag}</p>}
+          </>
+        ) : <p className="empty">No lab tests yet.</p>}
+      </aside>
+    </div>
+  );
+}
+
+function Pharmacy({
+  patients,
+  updatePatient,
+  setNotice,
+}: {
+  patients: Patient[];
+  updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
+  setNotice: (message: string) => void;
+}) {
+  const queue = patients.filter((patient) => patient.status === "at_pharmacy" || patient.status === "completed");
+  const [selectedId, setSelectedId] = useState(queue.find((patient) => patient.status === "at_pharmacy")?.id ?? queue[0]?.id ?? "");
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const selected = queue.find((patient) => patient.id === selectedId) ?? queue[0];
+  const allChecked = selected
+    ? checked[`${selected.id}-verify`] && selected.prescription.every((_, index) => checked[`${selected.id}-${index}`])
+    : false;
+
+  return (
+    <div className="grid pharmacy-grid">
+      <section className="panel">
+        <div className="section-heading"><div><p className="eyebrow">Prescription queue</p><h2>Pharmacy</h2></div><span className="count">{queue.filter((patient) => patient.status === "at_pharmacy").length} waiting</span></div>
+        <div className="patient-list">
+          {queue.map((patient) => (
+            <button key={patient.id} type="button" className={`patient-card ${selected?.id === patient.id ? "selected" : ""}`} onClick={() => setSelectedId(patient.id)}>
+              <span className="patient-main">
+                <strong>{patient.name}</strong>
+                <span>{patient.patientCode} · {patient.visitCode} · {patient.age} yrs · {patient.gender}</span>
+                <span>{patient.prescription.length} medicine(s) · {patient.doctor}</span>
+              </span>
+              <StatusBadge status={patient.status} />
+            </button>
+          ))}
+          {queue.length === 0 && <p className="empty">No prescriptions waiting.</p>}
+        </div>
+      </section>
+
+      <section className="panel">
+        {selected ? (
+          <>
+            <div className="patient-title">
+              <div><p className="eyebrow">Verify before dispensing</p><h2>{selected.name}</h2></div>
+              <StatusBadge status={selected.status} />
+            </div>
+            <div className="fact-grid">
+              <div><span>Patient ID</span><strong>{selected.patientCode}</strong></div>
+              <div><span>Visit ID</span><strong>{selected.visitCode}</strong></div>
+              <div><span>Age / Gender</span><strong>{selected.age} · {selected.gender}</strong></div>
+              <div><span>Doctor</span><strong>{selected.doctor}</strong></div>
+            </div>
+            <label className="check-card large">
+              <input type="checkbox" disabled={selected.status === "completed"} checked={Boolean(checked[`${selected.id}-verify`])} onChange={(e) => setChecked({ ...checked, [`${selected.id}-verify`]: e.target.checked })} />
+              <span>I verified the patient name and visit ID.</span>
+            </label>
+            <h3 className="subheading">Medicine checklist</h3>
+            <div className="medicine-list">
+              {selected.prescription.map((item, index) => (
+                <label className="medicine-card" key={`${item.medicine}-${index}`}>
+                  <input type="checkbox" disabled={selected.status === "completed"} checked={Boolean(checked[`${selected.id}-${index}`])} onChange={(e) => setChecked({ ...checked, [`${selected.id}-${index}`]: e.target.checked })} />
+                  <span><strong>{item.medicine}</strong><small>{item.dosage} · {item.timing} · {item.days} day(s)</small></span>
+                </label>
+              ))}
+            </div>
+            {selected.status === "completed" ? (
+              <p className="success-box">✅ Medicines given. Visit completed.</p>
+            ) : (
+              <button type="button" className="button primary full" disabled={!allChecked} onClick={() => {
+                updatePatient(selected.id, (patient) => ({ ...patient, status: "completed" }));
+                setNotice(`Medicines given to ${selected.name}. Visit ${selected.visitCode} completed.`);
+              }}>Give medicines & complete ✓</button>
+            )}
+            {!allChecked && selected.status !== "completed" && <p className="hint">Tick patient verification and every medicine to enable completion.</p>}
+          </>
+        ) : <p className="empty">Select a prescription.</p>}
+      </section>
+    </div>
+  );
+}
+
+function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (message: string) => void }) {
+  const [range, setRange] = useState<DateRange>("today");
+  const [customFrom, setCustomFrom] = useState(dateDaysAgo(30));
+  const [customTo, setCustomTo] = useState(dateDaysAgo(0));
+  const [department, setDepartment] = useState("all");
+  const [status, setStatus] = useState("all");
+
+  const filtered = patients.filter((patient) => {
+    const inRange =
+      range === "today" ? patient.visitDate === dateDaysAgo(0)
+      : range === "week" ? patient.visitDate >= dateDaysAgo(7)
+      : range === "month" ? patient.visitDate >= dateDaysAgo(30)
+      : patient.visitDate >= customFrom && patient.visitDate <= customTo;
+    return inRange && (department === "all" || patient.department === department) && (status === "all" || patient.status === status);
+  });
+
+  const metrics = [
+    ["Total visits", filtered.length],
+    ["Waiting", filtered.filter((patient) => patient.status === "waiting_doctor").length],
+    ["In lab", filtered.filter((patient) => patient.status === "in_lab").length],
+    ["Reports ready", filtered.filter((patient) => patient.status === "report_ready").length],
+    ["At pharmacy", filtered.filter((patient) => patient.status === "at_pharmacy").length],
+    ["Completed", filtered.filter((patient) => patient.status === "completed").length],
+  ];
+
+  function exportCsv() {
+    const header = ["Patient ID", "Visit ID", "Patient", "Age", "Gender", "Place", "Department", "Doctor", "Date", "Time", "Status", "Lab tests", "Medicines"];
+    const rows = filtered.map((patient) => [
+      patient.patientCode, patient.visitCode, patient.name, patient.age, patient.gender, patient.place,
+      patient.department, patient.doctor, patient.visitDate, patient.time, statusLabels[patient.status],
+      patient.labOrders.map((order) => `${order.test}: ${order.result || order.status}`).join("; "),
+      patient.prescription.map((item) => `${item.medicine} (${item.days} days)`).join("; "),
+    ]);
+    downloadFile("hospital-visits-sample.csv", [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n"), "text/csv;charset=utf-8");
+    setNotice("Sample CSV downloaded. Real exports will use PostgreSQL data after the management backend is connected.");
+  }
+
+  function exportExcel() {
+    const rows = filtered.map((patient) => `<tr><td>${patient.patientCode}</td><td>${patient.visitCode}</td><td>${patient.name}</td><td>${patient.age}</td><td>${patient.gender}</td><td>${patient.department}</td><td>${patient.doctor}</td><td>${patient.visitDate}</td><td>${statusLabels[patient.status]}</td></tr>`).join("");
+    const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Patient ID</th><th>Visit ID</th><th>Patient</th><th>Age</th><th>Gender</th><th>Department</th><th>Doctor</th><th>Date</th><th>Status</th></tr>${rows}</table></body></html>`;
+    downloadFile("hospital-visits-sample.xls", html, "application/vnd.ms-excel;charset=utf-8");
+    setNotice("Sample Excel file downloaded. Real .xlsx export comes with the management backend module.");
+  }
+
+  return (
+    <section className="panel management-panel">
+      <div className="section-heading">
+        <div><p className="eyebrow">Management reports</p><h2>Patient visits</h2></div>
+        <span className="sample-pill">Sample data</span>
+      </div>
+      <p className="panel-copy">These controls show the final report experience. Until the management backend is connected, numbers and downloads use the sample patients in this frontend preview.</p>
+
+      <div className="report-controls">
+        <div className="segmented" aria-label="Date range">
+          {(["today", "week", "month", "custom"] as DateRange[]).map((item) => (
+            <button key={item} type="button" className={range === item ? "active" : ""} onClick={() => setRange(item)}>
+              {item === "today" ? "Today" : item === "week" ? "This week" : item === "month" ? "This month" : "Custom"}
+            </button>
+          ))}
+        </div>
+        {range === "custom" && (
+          <>
+            <label>From<input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} /></label>
+            <label>To<input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} /></label>
+          </>
+        )}
+        <label>Department
+          <select value={department} onChange={(e) => setDepartment(e.target.value)}>
+            <option value="all">All departments</option>
+            {departments.map((item) => <option key={item}>{item}</option>)}
+          </select>
+        </label>
+        <label>Status
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="metric-grid">
+        {metrics.map(([label, value]) => <article className="metric" key={label}><span>{label}</span><strong>{value}</strong></article>)}
+      </div>
+
+      <div className="action-row export-row">
+        <button type="button" className="button primary" onClick={exportExcel}>Download Excel sample</button>
+        <button type="button" className="button secondary" onClick={exportCsv}>Download CSV</button>
+        <button type="button" className="button secondary" onClick={() => window.print()}>Print / Save PDF</button>
+      </div>
+
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Patient</th><th>Visit</th><th>Department / Doctor</th><th>Date</th><th>Status</th><th>Lab</th><th>Medicines</th></tr></thead>
+          <tbody>
+            {filtered.map((patient) => (
+              <tr key={patient.id}>
+                <td><strong>{patient.name}</strong><small>{patient.patientCode} · {patient.age} · {patient.gender} · {patient.place}</small></td>
+                <td>{patient.visitCode}<small>{patient.time}</small></td>
+                <td>{patient.department}<small>{patient.doctor}</small></td>
+                <td>{patient.visitDate}</td>
+                <td><StatusBadge status={patient.status} /></td>
+                <td>{patient.labOrders.length ? patient.labOrders.map((order) => `${order.test}: ${order.result || order.status}`).join("; ") : "—"}</td>
+                <td>{patient.prescription.length ? patient.prescription.map((item) => item.medicine).join("; ") : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {filtered.length === 0 && <p className="empty">No visits match these filters.</p>}
+      </div>
+    </section>
   );
 }

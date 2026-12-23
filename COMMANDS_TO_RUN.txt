@@ -1,1 +1,212 @@
+====================================================================
+HOSPITAL PROJECT - COMMAND GUIDE
+====================================================================
+IMPORTANT:
+- Do NOT copy and paste this entire file at once.
+- Copy only the commands under the heading you need.
+- Run commands from the Hospital-Project folder unless a heading says otherwise.
+- Never share apps/api/.env or any password output.
+
+
+====================================================================
+1. GET THE LATEST FRONTEND AND RUN THE WEBSITE
+====================================================================
+# Use this now to test the new Axios + Apple inspired frontend.
+git pull origin main
+npm run dev
+
+# After it starts, open this address in your browser:
+# http://localhost:5173
+#
+# Keep this terminal running while using the website.
+# To stop the website, press Ctrl + C in this terminal.
+
+
+====================================================================
+2. FIRST-TIME PROJECT DOWNLOAD
+====================================================================
+# Clone the private GitHub repository.
+git clone https://github.com/balguri69/Hospital-Project.git
+
+# Enter the project folder.
+cd Hospital-Project
+
+# Download the latest changes later.
+git pull origin main
+
+# Check the current branch and local changes.
+git status
+
+# See the latest commits.
+git log --oneline -5
+
+
+====================================================================
+3. INSTALL REQUIRED NODE MODULES
+====================================================================
+# Recommended clean install using package-lock.json.
+npm ci
+
+# Generate the Prisma database client after installing modules.
+npm run db:generate
+
+# Alternative install command if npm ci is not suitable:
+# npm install
+
+# IMPORTANT:
+# Do NOT run: npm audit fix --force
+# It previously caused a breaking Prisma major-version upgrade.
+
+
+====================================================================
+4. INSTALL POSTGRESQL ON MAC
+====================================================================
+# Install PostgreSQL 17 using Homebrew.
+brew install postgresql@17
+
+# Make psql and related PostgreSQL commands available in this terminal.
+export PATH="$(brew --prefix)/opt/postgresql@17/bin:$PATH"
+
+# Start PostgreSQL as a background service.
+brew services start postgresql@17
+
+# Check the PostgreSQL version.
+psql --version
+
+# Check whether PostgreSQL is accepting connections.
+pg_isready
+
+
+====================================================================
+5. SET UP DATABASE, ENVIRONMENT FILE, MIGRATION, AND SEED DATA
+====================================================================
+# First-time local Mac setup.
+# This creates the database/user, apps/api/.env, runs migration,
+# seeds sample master data, and creates the admin account.
+bash scripts/setup-local-mac.sh
+
+# Generate Prisma Client again if needed.
+npm run db:generate
+
+# Run database migrations manually if needed.
+cd apps/api
+npx prisma migrate dev --name init
+cd ../..
+
+# Seed departments, sample lab tests, sample medicines, and admin again if needed.
+npm run db:seed
+
+
+====================================================================
+6. GET THE LOCAL ADMIN USERNAME AND PASSWORD
+====================================================================
+# Username:
+# admin
+
+# Show the generated admin password from your local .env file.
+# Run this in a NEW terminal while npm run dev is running elsewhere.
 grep '^SEED_ADMIN_PASSWORD=' apps/api/.env
+
+# Check only whether the password line exists, without showing the password.
+grep -c '^SEED_ADMIN_PASSWORD=' apps/api/.env
+
+# Check the current folder and whether the .env file exists.
+pwd
+ls -l apps/api/.env
+
+# Do not send the password output to anyone.
+
+
+====================================================================
+7. RUN THE PROJECT
+====================================================================
+# Run frontend and backend together.
+npm run dev
+
+# Frontend address:
+# http://localhost:5173
+
+# Backend API address:
+# http://localhost:4000
+
+# Run only the backend API.
+npm run dev:api
+
+# Run only the frontend website.
+npm run dev:web
+
+# Stop a running frontend/backend terminal:
+# Press Ctrl + C
+
+
+====================================================================
+8. CHECK THE PROJECT
+====================================================================
+# Check TypeScript in frontend and backend.
+npm run typecheck
+
+# Run automated tests.
+npm test
+
+# Build frontend and backend for production.
+npm run build
+
+# Check installed Prisma versions.
+npm ls prisma @prisma/client @prisma/adapter-pg
+
+# Check npm security warnings without automatically changing versions.
+npm audit
+
+
+====================================================================
+9. TROUBLESHOOTING
+====================================================================
+
+--------------------------------------------------------------------
+9.1 Missing script: dev
+--------------------------------------------------------------------
+# Your local copy is probably old. Pull the latest code first.
+git pull origin main
+npm run dev
+
+
+--------------------------------------------------------------------
+9.2 DATABASE_URL is not set
+--------------------------------------------------------------------
+# Run the local database setup again.
+bash scripts/setup-local-mac.sh
+
+
+--------------------------------------------------------------------
+9.3 psql: command not found
+--------------------------------------------------------------------
+# Add PostgreSQL to this terminal's PATH.
+export PATH="$(brew --prefix)/opt/postgresql@17/bin:$PATH"
+psql --version
+pg_isready
+
+
+--------------------------------------------------------------------
+9.4 Prisma shadow database permission error
+--------------------------------------------------------------------
+# Pull the fixed setup script and run setup again.
+git pull origin main
+bash scripts/setup-local-mac.sh
+
+
+--------------------------------------------------------------------
+9.5 Check whether frontend/backend ports are already in use
+--------------------------------------------------------------------
+# Frontend port 5173.
+lsof -i :5173
+
+# Backend port 4000.
+lsof -i :4000
+
+
+--------------------------------------------------------------------
+9.6 Terminal appears stuck while the website is running
+--------------------------------------------------------------------
+# This is normal when npm run dev is running.
+# Open a NEW terminal for other commands.
+# Do not press Ctrl + C unless you want to stop the website.
