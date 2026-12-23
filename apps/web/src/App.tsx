@@ -368,6 +368,7 @@ export default function App() {
       <section className="workspace" aria-label={`${selectedRole.label} workspace`}>
         {role === "RECEPTION" && (
           <Reception
+            staffName={staffUser.displayName}
             patients={patients}
             selectedPatient={selectedPatient}
             onSelect={setSelectedPatientId}
@@ -423,11 +424,13 @@ function PatientLine({ patient }: { patient: Patient }) {
 }
 
 function Reception({
+  staffName,
   patients,
   selectedPatient,
   onSelect,
   onAdd,
 }: {
+  staffName: string;
   patients: Patient[];
   selectedPatient: Patient;
   onSelect: (id: string) => void;
@@ -503,7 +506,7 @@ function Reception({
       <aside className="reception-sidebar" aria-label="Reception menu">
         <div className="sidebar-heading">
           <span aria-hidden="true">🪪</span>
-          <div><strong>Reception</strong><small>Sasya OP desk</small></div>
+          <div><strong>{staffName}</strong><small>Receptionist · Sasya OP desk</small></div>
         </div>
         <nav>
           {navItems.map((item) => (
@@ -525,7 +528,7 @@ function Reception({
           <div className="overview-page">
             <header className="overview-header">
               <div>
-                <p className="eyebrow">Reception overview</p>
+                <p className="eyebrow">Welcome, {staffName}</p>
                 <h2>Today at Sasya</h2>
                 <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · OP registration and patient flow</p>
               </div>
