@@ -34,7 +34,7 @@ ENVEOF
   echo "Created apps/api/.env with generated local secrets"
 fi
 
-psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hospital_user') THEN CREATE ROLE hospital_user LOGIN PASSWORD '${DB_PASSWORD}'; ELSE ALTER ROLE hospital_user WITH LOGIN PASSWORD '${DB_PASSWORD}'; END IF; END \$\$;" >/dev/null
+psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hospital_user') THEN CREATE ROLE hospital_user LOGIN CREATEDB PASSWORD '${DB_PASSWORD}'; ELSE ALTER ROLE hospital_user WITH LOGIN CREATEDB PASSWORD '${DB_PASSWORD}'; END IF; END \$\$;" >/dev/null
 
 if [[ "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hospital_project'")" != "1" ]]; then
   createdb -O hospital_user hospital_project
