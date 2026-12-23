@@ -1088,7 +1088,9 @@ type StaffUserRecord = {
   createdAt: string;
 };
 
-function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "staff-users"; setNotice: (message: string) => void; onUsersChange: (users: StaffUserRecord[]) => void }) {
+function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }: { view: "add-user" | "staff-users"; initialCategory?: string; setNotice: (message: string) => void; onUsersChange: (users: StaffUserRecord[]) => void }) {
+  const [category, setCategory] = useState(initialCategory);
+  const [staffSearch, setStaffSearch] = useState("");
   const [users, setUsers] = useState<StaffUserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1165,6 +1167,23 @@ function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "st
     setNotice(`${user.displayName} ${data.user.isActive ? "activated" : "deactivated"}.`);
   }
 
+  const staffCategories = [
+    { id: "ALL", icon: "👥", label: "All Staff", detail: "Every account" },
+    { id: "RECEPTION", icon: "🪪", label: "Reception", detail: "OP registration" },
+    { id: "DOCTOR", icon: "🩺", label: "Doctors", detail: "Consultation" },
+    { id: "LAB", icon: "🧪", label: "Lab", detail: "Lab technicians" },
+    { id: "PHARMACY", icon: "💊", label: "Pharmacy", detail: "Dispensing" },
+    { id: "MANAGEMENT", icon: "📊", label: "Management", detail: "Reports & users" },
+    { id: "ADMIN", icon: "🔐", label: "Admin", detail: "System access" },
+  ];
+  const filteredUsers = users.filter((user) => {
+    const inCategory = category === "ALL" || user.role === category;
+    const query = staffSearch.trim().toLowerCase();
+    const matchesSearch = !query || [user.displayName, user.username, user.phone, user.departmentName].filter(Boolean).join(" ").toLowerCase().includes(query);
+    return inCategory && matchesSearch;
+  });
+  const selectedCategory = staffCategories.find((item) => item.id === category) || staffCategories[0];
+
   return (
     <section className="panel staff-users-panel">
       <div className="section-heading">
@@ -1190,7 +1209,7 @@ function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "st
         </div>
       )}
 
-      <div className="staff-users-layout management-single-layout">
+      <div className={view === "staff-users" ? "staff-users-layout staff-users-full-layout" : "staff-users-layout management-single-layout"}>
         {view === "add-user" && <form className="form-grid staff-user-form" onSubmit={createUser}>
           <label className="wide">Full name<input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} placeholder="Example: Priya Sharma" /></label>
           <label>Role
@@ -1222,9 +1241,28 @@ function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "st
         </form>}
 
         {view === "staff-users" && <div className="staff-user-list" aria-label="Staff users">
-          <div className="staff-user-list-heading"><h3>Staff users</h3><button type="button" className="text-button" onClick={() => void loadUsers()}>Refresh</button></div>
+          <div className="staff-category-grid" aria-label="Staff categories">
+            {staffCategories.map((item) => {
+              const categoryUsers = item.id === "ALL" ? users : users.filter((user) => user.role === item.id);
+              const activeCount = categoryUsers.filter((user) => user.isActive).length;
+              return (
+                <button key={item.id} type="button" className={category === item.id ? `staff-category-card category-${item.id.toLowerCase()} active` : `staff-category-card category-${item.id.toLowerCase()}`} onClick={() => setCategory(item.id)} aria-pressed={category === item.id}>
+                  <span className="staff-category-icon" aria-hidden="true">{item.icon}</span>
+                  <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+                  <span className="staff-category-count"><strong>{categoryUsers.length}</strong><small>{activeCount} active</small></span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="staff-user-list-heading">
+            <div><h3>{selectedCategory.label}</h3><p>{filteredUsers.length} {filteredUsers.length === 1 ? "user" : "users"} shown</p></div>
+            <div className="staff-list-tools">
+              <input aria-label="Search staff users" value={staffSearch} onChange={(e) => setStaffSearch(e.target.value)} placeholder="Search name, username, phone" />
+              <button type="button" className="text-button" onClick={() => void loadUsers()}>Refresh</button>
+            </div>
+          </div>
           {loading && <p className="empty">Loading staff users…</p>}
-          {!loading && users.map((user) => (
+          {!loading && filteredUsers.map((user) => (
             <article key={user.id} className="staff-user-card">
               <div>
                 <strong>{user.displayName}</strong>
@@ -1238,7 +1276,7 @@ function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "st
               </div>
             </article>
           ))}
-          {!loading && users.length === 0 && <p className="empty">No staff users found.</p>}
+          {!loading && filteredUsers.length === 0 && <p className="empty">No {selectedCategory.label.toLowerCase()} users found.</p>}
         </div>}
       </div>
     </section>
@@ -1248,6 +1286,7 @@ function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "st
 function Management({ staffName, patients, setNotice }: { staffName: string; patients: Patient[]; setNotice: (message: string) => void }) {
   const [view, setView] = useState<"overview" | "add-user" | "staff-users" | "reports">("overview");
   const [staffUsers, setStaffUsers] = useState<StaffUserRecord[]>([]);
+  const [staffCategory, setStaffCategory] = useState("ALL");
 
   useEffect(() => {
     fetch("/api/management/users", { credentials: "include" })
@@ -1324,7 +1363,7 @@ function Management({ staffName, patients, setNotice }: { staffName: string; pat
         </div>
         <nav>
           {navItems.map((item) => (
-            <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)} aria-current={view === item.id ? "page" : undefined}>
+            <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => { if (item.id === "staff-users") setStaffCategory("ALL"); setView(item.id); }} aria-current={view === item.id ? "page" : undefined}>
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>
               <span><strong>{item.label}</strong><small>{item.detail}</small></span>
             </button>
@@ -1340,7 +1379,7 @@ function Management({ staffName, patients, setNotice }: { staffName: string; pat
 
       <div className="reception-main">
         {(view === "add-user" || view === "staff-users") && (
-          <StaffUsers view={view} setNotice={setNotice} onUsersChange={setStaffUsers} />
+          <StaffUsers key={`${view}-${staffCategory}`} view={view} initialCategory={staffCategory} setNotice={setNotice} onUsersChange={setStaffUsers} />
         )}
 
         {view === "overview" && (
@@ -1391,7 +1430,7 @@ function Management({ staffName, patients, setNotice }: { staffName: string; pat
                 </div>
                 <div className="management-flow-list">
                   {["RECEPTION", "DOCTOR", "LAB", "PHARMACY", "MANAGEMENT"].map((roleName) => (
-                    <button key={roleName} type="button" onClick={() => setView("staff-users")}>
+                    <button key={roleName} type="button" onClick={() => { setStaffCategory(roleName); setView("staff-users"); }}>
                       <span>{roleName}</span>
                       <strong>{staffUsers.filter((user) => user.role === roleName && user.isActive).length}</strong>
                     </button>
