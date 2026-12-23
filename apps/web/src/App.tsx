@@ -351,7 +351,7 @@ export default function App() {
         </div>
       </header>
 
-      {role !== "RECEPTION" && role !== "MANAGEMENT" && <section className="page-heading" id="top">
+      {false && <section className="page-heading" id="top">
         <div>
           <p className="eyebrow">Sasya Multispecialty Hospital</p>
           <h1>{selectedRole.label}</h1>
@@ -381,6 +381,7 @@ export default function App() {
         )}
         {role === "DOCTOR" && (
           <Doctor
+            staffName={staffUser.displayName}
             patients={patients}
             selectedPatient={selectedPatient}
             onSelect={setSelectedPatientId}
@@ -388,8 +389,8 @@ export default function App() {
             setNotice={setNotice}
           />
         )}
-        {role === "LAB" && <Lab patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
-        {role === "PHARMACY" && <Pharmacy patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
+        {role === "LAB" && <Lab staffName={staffUser.displayName} patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
+        {role === "PHARMACY" && <Pharmacy staffName={staffUser.displayName} patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
         {role === "MANAGEMENT" && <Management staffName={staffUser.displayName} patients={patients} setNotice={setNotice} />}
       </section>
 
@@ -741,19 +742,115 @@ function Reception({
   );
 }
 
+
+function DepartmentShell({
+  staffName, roleLabel, icon, navItems, view, setView, noteTitle, noteLines, children,
+}: {
+  staffName: string;
+  roleLabel: string;
+  icon: string;
+  navItems: readonly { id: string; icon: string; label: string; detail: string }[];
+  view: string;
+  setView: (view: never) => void;
+  noteTitle: string;
+  noteLines: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="reception-app department-app">
+      <aside className="reception-sidebar" aria-label={`${roleLabel} menu`}>
+        <div className="sidebar-heading">
+          <span aria-hidden="true">{icon}</span>
+          <div><strong>{staffName}</strong><small>{roleLabel} · Sasya Hospital</small></div>
+        </div>
+        <nav>
+          {navItems.map((item) => (
+            <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id as never)} aria-current={view === item.id ? "page" : undefined}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-note">
+          <strong>{noteTitle}</strong>
+          {noteLines.map((line) => <span key={line}>{line}</span>)}
+        </div>
+      </aside>
+      <div className="reception-main">{children}</div>
+    </div>
+  );
+}
+
+function DepartmentOverview({
+  staffName, title, subtitle, actionLabel, onAction, kpis, leftTitle, leftItems, rightTitle, rightItems,
+}: {
+  staffName: string;
+  title: string;
+  subtitle: string;
+  actionLabel: string;
+  onAction: () => void;
+  kpis: { label: string; value: number; detail: string; onClick: () => void }[];
+  leftTitle: string;
+  leftItems: { label: string; detail: string; value: string; onClick: () => void }[];
+  rightTitle: string;
+  rightItems: { label: string; detail: string; value: string; onClick: () => void }[];
+}) {
+  return (
+    <div className="overview-page">
+      <header className="overview-header">
+        <div>
+          <p className="eyebrow">Welcome, {staffName}</p>
+          <h2>{title}</h2>
+          <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {subtitle}</p>
+        </div>
+        <button type="button" className="button primary" onClick={onAction}>{actionLabel}</button>
+      </header>
+      <section className="overview-kpis department-kpis" aria-label={`${title} counts`}>
+        {kpis.map((item) => (
+          <button key={item.label} type="button" onClick={item.onClick}>
+            <span>{item.label}</span><strong>{item.value}</strong><small>{item.detail}</small>
+          </button>
+        ))}
+      </section>
+      <div className="overview-columns">
+        {[
+          { title: leftTitle, items: leftItems },
+          { title: rightTitle, items: rightItems },
+        ].map((section) => (
+          <section className="panel overview-list-panel" key={section.title}>
+            <div className="section-heading"><div><p className="eyebrow">Today</p><h2>{section.title}</h2></div></div>
+            <div className="management-flow-list department-overview-list">
+              {section.items.map((item) => (
+                <button key={`${item.label}-${item.detail}`} type="button" onClick={item.onClick}>
+                  <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+                  <strong>{item.value}</strong>
+                </button>
+              ))}
+              {section.items.length === 0 && <p className="empty">Nothing waiting here.</p>}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Doctor({
+  staffName,
   patients,
   selectedPatient,
   onSelect,
   updatePatient,
   setNotice,
 }: {
+  staffName: string;
   patients: Patient[];
   selectedPatient: Patient;
   onSelect: (id: string) => void;
   updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
   setNotice: (message: string) => void;
 }) {
+  const [view, setView] = useState<"overview" | "queue" | "consultation" | "reports">("overview");
   const [queueFilter, setQueueFilter] = useState<"action" | "all" | VisitStatus>("action");
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
   const [draftPrescription, setDraftPrescription] = useState<PrescriptionItem[]>([
@@ -799,8 +896,46 @@ function Doctor({
     setNotice(`Prescription for ${selectedPatient.name} sent to pharmacy.`);
   }
 
+  const doctorCounts = {
+    waiting: patients.filter((patient) => patient.status === "waiting_doctor").length,
+    reports: patients.filter((patient) => patient.status === "report_ready").length,
+    lab: patients.filter((patient) => patient.status === "in_lab").length,
+    pharmacy: patients.filter((patient) => patient.status === "at_pharmacy").length,
+    completed: patients.filter((patient) => patient.status === "completed").length,
+    action: patients.filter((patient) => patient.status === "waiting_doctor" || patient.status === "report_ready").length,
+  };
+  const doctorNav = [
+    { id: "overview", icon: "▦", label: "Overview", detail: `${doctorCounts.action} need action` },
+    { id: "queue", icon: "☰", label: "Patient Queue", detail: `${doctorCounts.waiting} waiting` },
+    { id: "consultation", icon: "🩺", label: "Consultation", detail: selectedPatient.name },
+    { id: "reports", icon: "🧪", label: "Lab Reports", detail: `${doctorCounts.reports} ready` },
+  ] as const;
+
   return (
-    <div className="grid doctor-grid">
+    <DepartmentShell staffName={staffName} roleLabel="Doctor" icon="🩺" navItems={doctorNav} view={view} setView={setView} noteTitle="Doctor today" noteLines={[`${doctorCounts.waiting} waiting for consultation`, `${doctorCounts.reports} reports ready`, `${doctorCounts.completed} completed`]}>
+      {view === "overview" && (
+        <DepartmentOverview
+          staffName={staffName}
+          title="Doctor overview"
+          subtitle="Consultations, lab reports, and prescriptions"
+          actionLabel="Open patient queue"
+          onAction={() => setView("queue")}
+          kpis={[
+            { label: "Needs action", value: doctorCounts.action, detail: "Waiting + reports", onClick: () => setView("queue") },
+            { label: "Waiting", value: doctorCounts.waiting, detail: "For consultation", onClick: () => { setQueueFilter("waiting_doctor"); setView("queue"); } },
+            { label: "In lab", value: doctorCounts.lab, detail: "Tests running", onClick: () => setView("reports") },
+            { label: "Reports ready", value: doctorCounts.reports, detail: "Review now", onClick: () => { setQueueFilter("report_ready"); setView("reports"); } },
+            { label: "At pharmacy", value: doctorCounts.pharmacy, detail: "Dispensing", onClick: () => setView("queue") },
+            { label: "Completed", value: doctorCounts.completed, detail: "Visits finished", onClick: () => { setQueueFilter("all"); setView("queue"); } },
+          ]}
+          leftTitle="Next patients"
+          leftItems={patients.filter((patient) => patient.status === "waiting_doctor").map((patient) => ({ label: patient.name, detail: `${patient.patientCode} · ${patient.complaint}`, value: patient.time, onClick: () => { onSelect(patient.id); setView("consultation"); } }))}
+          rightTitle="Reports ready"
+          rightItems={patients.filter((patient) => patient.status === "report_ready").map((patient) => ({ label: patient.name, detail: patient.labOrders.map((order) => order.test).join(", ") || "Lab report", value: "Review", onClick: () => { onSelect(patient.id); setView("consultation"); } }))}
+        />
+      )}
+      {(view === "queue" || view === "reports") && (
+    <div className="grid doctor-grid department-single-grid">
       <section className="panel">
         <div className="section-heading"><div><p className="eyebrow">Doctor queue</p><h2>Patients</h2></div><span className="count">{queue.length}</span></div>
         <div className="segmented" aria-label="Queue filter">
@@ -811,7 +946,7 @@ function Doctor({
         </div>
         <div className="patient-list">
           {queue.map((patient) => (
-            <button key={patient.id} type="button" className={`patient-card ${patient.id === selectedPatient.id ? "selected" : ""}`} onClick={() => onSelect(patient.id)}>
+            <button key={patient.id} type="button" className={`patient-card ${patient.id === selectedPatient.id ? "selected" : ""}`} onClick={() => { onSelect(patient.id); setView("consultation"); }}>
               <span className="patient-main"><PatientLine patient={patient} /><span>{patient.complaint}</span></span>
               <StatusBadge status={patient.status} />
             </button>
@@ -819,7 +954,10 @@ function Doctor({
           {queue.length === 0 && <p className="empty">No patients in this queue.</p>}
         </div>
       </section>
-
+    </div>
+      )}
+      {view === "consultation" && (
+    <div className="grid doctor-grid department-single-grid">
       <section className="panel">
         <div className="patient-title">
           <div><p className="eyebrow">{selectedPatient.patientCode} · {selectedPatient.visitCode}</p><h2>{selectedPatient.name}</h2></div>
@@ -892,18 +1030,23 @@ function Doctor({
         </div>
       </section>
     </div>
+      )}
+    </DepartmentShell>
   );
 }
 
 function Lab({
+  staffName,
   patients,
   updatePatient,
   setNotice,
 }: {
+  staffName: string;
   patients: Patient[];
   updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
   setNotice: (message: string) => void;
 }) {
+  const [view, setView] = useState<"overview" | "waiting" | "testing" | "done" | "result">("overview");
   const orders = patients.flatMap((patient) => patient.labOrders.map((order) => ({ patient, order })));
   const [selectedOrderId, setSelectedOrderId] = useState(orders.find(({ order }) => order.status !== "done")?.order.id ?? "");
   const selected = orders.find(({ order }) => order.id === selectedOrderId) ?? orders[0];
@@ -922,16 +1065,54 @@ function Lab({
     { status: "done", title: "Done", icon: "✅" },
   ];
 
+  const labCounts = {
+    waiting: orders.filter(({ order }) => order.status === "waiting").length,
+    testing: orders.filter(({ order }) => order.status === "testing").length,
+    done: orders.filter(({ order }) => order.status === "done").length,
+    patients: new Set(orders.map(({ patient }) => patient.id)).size,
+  };
+  const labNav = [
+    { id: "overview", icon: "▦", label: "Overview", detail: `${orders.length} tests` },
+    { id: "waiting", icon: "⏳", label: "Waiting Tests", detail: `${labCounts.waiting} waiting` },
+    { id: "testing", icon: "🧪", label: "Testing", detail: `${labCounts.testing} in progress` },
+    { id: "result", icon: "✎", label: "Enter Result", detail: selected?.order.test || "Select a test" },
+    { id: "done", icon: "✅", label: "Completed", detail: `${labCounts.done} sent to doctor` },
+  ] as const;
+  const visibleColumns = columns.filter((column) => view === "waiting" ? column.status === "waiting" : view === "testing" ? column.status === "testing" : view === "done" ? column.status === "done" : true);
+
   return (
-    <div className="grid lab-grid">
-      <section className="panel wide-panel">
+    <DepartmentShell staffName={staffName} roleLabel="Lab Technician" icon="🧪" navItems={labNav} view={view} setView={setView} noteTitle="Lab today" noteLines={[`${labCounts.waiting} waiting`, `${labCounts.testing} testing`, `${labCounts.done} completed`]}>
+      {view === "overview" && (
+        <DepartmentOverview
+          staffName={staffName}
+          title="Lab overview"
+          subtitle="Simple test flow: waiting, testing, done"
+          actionLabel="Open waiting tests"
+          onAction={() => setView("waiting")}
+          kpis={[
+            { label: "Total tests", value: orders.length, detail: "All lab orders", onClick: () => setView("waiting") },
+            { label: "Waiting", value: labCounts.waiting, detail: "Start testing", onClick: () => setView("waiting") },
+            { label: "Testing", value: labCounts.testing, detail: "In progress", onClick: () => setView("testing") },
+            { label: "Done", value: labCounts.done, detail: "Sent to doctor", onClick: () => setView("done") },
+            { label: "Patients", value: labCounts.patients, detail: "With lab orders", onClick: () => setView("waiting") },
+            { label: "Pending", value: labCounts.waiting + labCounts.testing, detail: "Not completed", onClick: () => setView("waiting") },
+          ]}
+          leftTitle="Waiting tests"
+          leftItems={orders.filter(({ order }) => order.status === "waiting").map(({ patient, order }) => ({ label: order.test, detail: `${patient.name} · ${patient.patientCode}`, value: "Start", onClick: () => { setSelectedOrderId(order.id); setView("result"); } }))}
+          rightTitle="Testing now"
+          rightItems={orders.filter(({ order }) => order.status === "testing").map(({ patient, order }) => ({ label: order.test, detail: `${patient.name} · ${patient.patientCode}`, value: "Result", onClick: () => { setSelectedOrderId(order.id); setView("result"); } }))}
+        />
+      )}
+      {view !== "overview" && (
+    <div className={view === "result" ? "grid lab-grid department-single-grid" : "grid lab-grid"}>
+      {view !== "result" && <section className="panel wide-panel">
         <div className="section-heading"><div><p className="eyebrow">Simple lab flow</p><h2>Tests by stage</h2></div><span className="count">{orders.length}</span></div>
         <div className="lab-columns">
-          {columns.map((column) => (
+          {visibleColumns.map((column) => (
             <div className="lab-column" key={column.status}>
               <h3><span aria-hidden="true">{column.icon}</span> {column.title}</h3>
               {orders.filter(({ order }) => order.status === column.status).map(({ patient, order }) => (
-                <button key={order.id} type="button" className={`lab-card ${selected?.order.id === order.id ? "selected" : ""}`} onClick={() => setSelectedOrderId(order.id)}>
+                <button key={order.id} type="button" className={`lab-card ${selected?.order.id === order.id ? "selected" : ""}`} onClick={() => { setSelectedOrderId(order.id); setView("result"); }}>
                   <strong>{order.test}</strong>
                   <span>{patient.name}</span>
                   <span>{patient.patientCode} · {patient.visitCode}</span>
@@ -943,7 +1124,7 @@ function Lab({
             </div>
           ))}
         </div>
-      </section>
+      </section>}
 
       <aside className="panel">
         <p className="eyebrow">Selected test</p>
@@ -990,18 +1171,23 @@ function Lab({
         ) : <p className="empty">No lab tests yet.</p>}
       </aside>
     </div>
+      )}
+    </DepartmentShell>
   );
 }
 
 function Pharmacy({
+  staffName,
   patients,
   updatePatient,
   setNotice,
 }: {
+  staffName: string;
   patients: Patient[];
   updatePatient: (id: string, updater: (patient: Patient) => Patient) => void;
   setNotice: (message: string) => void;
 }) {
+  const [view, setView] = useState<"overview" | "waiting" | "dispense" | "completed">("overview");
   const queue = patients.filter((patient) => patient.status === "at_pharmacy" || patient.status === "completed");
   const [selectedId, setSelectedId] = useState(queue.find((patient) => patient.status === "at_pharmacy")?.id ?? queue[0]?.id ?? "");
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -1010,13 +1196,50 @@ function Pharmacy({
     ? checked[`${selected.id}-verify`] && selected.prescription.every((_, index) => checked[`${selected.id}-${index}`])
     : false;
 
+  const pharmacyCounts = {
+    waiting: queue.filter((patient) => patient.status === "at_pharmacy").length,
+    completed: queue.filter((patient) => patient.status === "completed").length,
+    medicines: queue.filter((patient) => patient.status === "at_pharmacy").reduce((sum, patient) => sum + patient.prescription.length, 0),
+    doctors: new Set(queue.map((patient) => patient.doctor)).size,
+  };
+  const pharmacyNav = [
+    { id: "overview", icon: "▦", label: "Overview", detail: `${pharmacyCounts.waiting} waiting` },
+    { id: "waiting", icon: "💊", label: "Waiting Prescriptions", detail: `${pharmacyCounts.waiting} patients` },
+    { id: "dispense", icon: "✓", label: "Dispense Medicines", detail: selected?.name || "Select patient" },
+    { id: "completed", icon: "✅", label: "Completed", detail: `${pharmacyCounts.completed} visits` },
+  ] as const;
+  const visibleQueue = queue.filter((patient) => view === "completed" ? patient.status === "completed" : patient.status === "at_pharmacy");
+
   return (
-    <div className="grid pharmacy-grid">
-      <section className="panel">
+    <DepartmentShell staffName={staffName} roleLabel="Pharmacy" icon="💊" navItems={pharmacyNav} view={view} setView={setView} noteTitle="Pharmacy today" noteLines={[`${pharmacyCounts.waiting} waiting prescriptions`, `${pharmacyCounts.medicines} medicines to give`, `${pharmacyCounts.completed} completed`]}>
+      {view === "overview" && (
+        <DepartmentOverview
+          staffName={staffName}
+          title="Pharmacy overview"
+          subtitle="Verify patient, give medicines, complete visit"
+          actionLabel="Open waiting prescriptions"
+          onAction={() => setView("waiting")}
+          kpis={[
+            { label: "Waiting", value: pharmacyCounts.waiting, detail: "Prescriptions", onClick: () => setView("waiting") },
+            { label: "Medicines", value: pharmacyCounts.medicines, detail: "To dispense", onClick: () => setView("waiting") },
+            { label: "Completed", value: pharmacyCounts.completed, detail: "Visits finished", onClick: () => setView("completed") },
+            { label: "Doctors", value: pharmacyCounts.doctors, detail: "Prescriptions from", onClick: () => setView("waiting") },
+            { label: "Total queue", value: queue.length, detail: "Waiting + completed", onClick: () => setView("waiting") },
+            { label: "Pending", value: pharmacyCounts.waiting, detail: "Need dispensing", onClick: () => setView("dispense") },
+          ]}
+          leftTitle="Waiting prescriptions"
+          leftItems={queue.filter((patient) => patient.status === "at_pharmacy").map((patient) => ({ label: patient.name, detail: `${patient.patientCode} · ${patient.prescription.length} medicine(s)`, value: "Dispense", onClick: () => { setSelectedId(patient.id); setView("dispense"); } }))}
+          rightTitle="Completed visits"
+          rightItems={queue.filter((patient) => patient.status === "completed").map((patient) => ({ label: patient.name, detail: `${patient.patientCode} · ${patient.visitCode}`, value: "Done", onClick: () => { setSelectedId(patient.id); setView("completed"); } }))}
+        />
+      )}
+      {view !== "overview" && (
+    <div className={view === "dispense" ? "grid pharmacy-grid department-single-grid" : "grid pharmacy-grid"}>
+      {view !== "dispense" && <section className="panel">
         <div className="section-heading"><div><p className="eyebrow">Prescription queue</p><h2>Pharmacy</h2></div><span className="count">{queue.filter((patient) => patient.status === "at_pharmacy").length} waiting</span></div>
         <div className="patient-list">
-          {queue.map((patient) => (
-            <button key={patient.id} type="button" className={`patient-card ${selected?.id === patient.id ? "selected" : ""}`} onClick={() => setSelectedId(patient.id)}>
+          {visibleQueue.map((patient) => (
+            <button key={patient.id} type="button" className={`patient-card ${selected?.id === patient.id ? "selected" : ""}`} onClick={() => { setSelectedId(patient.id); if (view === "waiting") setView("dispense"); }}>
               <span className="patient-main">
                 <strong>{patient.name}</strong>
                 <span>{patient.patientCode} · {patient.visitCode} · {patient.age} yrs · {patient.gender}</span>
@@ -1025,9 +1248,9 @@ function Pharmacy({
               <StatusBadge status={patient.status} />
             </button>
           ))}
-          {queue.length === 0 && <p className="empty">No prescriptions waiting.</p>}
+          {visibleQueue.length === 0 && <p className="empty">{view === "completed" ? "No completed visits yet." : "No prescriptions waiting."}</p>}
         </div>
-      </section>
+      </section>}
 
       <section className="panel">
         {selected ? (
@@ -1068,6 +1291,8 @@ function Pharmacy({
         ) : <p className="empty">Select a prescription.</p>}
       </section>
     </div>
+      )}
+    </DepartmentShell>
   );
 }
 

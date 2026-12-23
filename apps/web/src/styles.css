@@ -820,3 +820,22 @@ footer {
 @media (max-width:680px) {
   .manual-password-grid,.manual-reset-form { grid-template-columns:1fr; }
 }
+
+
+/* Doctor, Lab, Pharmacy dashboard redesign */
+.department-single-grid { grid-template-columns:minmax(0,920px); justify-content:center; }
+.department-kpis { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.department-overview-list button { align-items:center; }
+.department-overview-list button > span strong,.department-overview-list button > span small { display:block; }
+.department-overview-list button > span small { margin-top:3px; color:#667085; }
+.department-app .lab-columns { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+@media (max-width:1000px) {
+  .department-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .department-kpis button:nth-child(3) { border-right:0; }
+  .department-kpis button:nth-child(-n+3) { border-bottom:1px solid #edf0f3; }
+}
+@media (max-width:680px) {
+  .department-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .department-kpis button { border-bottom:1px solid #edf0f3; }
+  .department-kpis button:nth-child(even) { border-right:0; }
+}
