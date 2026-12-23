@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  RECEPTION
+  DOCTOR
+  LAB
+  PHARMACY
+  MANAGEMENT
+  ADMIN
+}
+
+enum VisitStatus {
+  WAITING_DOCTOR
+  IN_CONSULTATION
+  IN_LAB
+  REPORT_READY
+  AT_PHARMACY
+  COMPLETED
+  CANCELLED
+}
+
+enum LabOrderStatus {
+  WAITING
+  TESTING
+  DONE
+  CANCELLED
+}
+
+enum ResultFlag {
+  NORMAL
+  HIGH
+  LOW
+  ABNORMAL
+}
+
+enum PrescriptionStatus {
+  PENDING
+  DISPENSED
+  CANCELLED
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  users     User[]
+  visits    Visit[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id           String      @id @default(cuid())
+  username     String      @unique
+  passwordHash String
+  displayName  String
+  role         Role
+  isActive     Boolean     @default(true)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  doctorVisits Visit[]     @relation("DoctorVisits")
+  labOrders    LabOrder[]  @relation("LabOrderedBy")
+  labResults   LabOrder[]  @relation("LabCompletedBy")
+  prescriptions Prescription[] @relation("PrescriptionDoctor")
+  dispensed    Prescription[] @relation("PrescriptionDispensedBy")
+  auditLogs    AuditLog[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([role, isActive])
+}
+
+model Patient {
+  id          String    @id @default(cuid())
+  patientCode String    @unique
+  fullName    String
+  dateOfBirth DateTime?
+  ageYears    Int?
+  gender      String?
+  phone       String?
+  place       String?
+  address     String?
+  visits      Visit[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([fullName])
+  @@index([phone])
+}
+
+model Visit {
+  id           String      @id @default(cuid())
+  visitCode    String      @unique
+  patientId    String
+  patient      Patient     @relation(fields: [patientId], references: [id])
+  doctorId     String
+  doctor       User        @relation("DoctorVisits", fields: [doctorId], references: [id])
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  status       VisitStatus @default(WAITING_DOCTOR)
+  complaint    String?
+  diagnosis    String?
+  notes        String?
+  labOrders    LabOrder[]
+  prescriptions Prescription[]
+  arrivedAt    DateTime    @default(now())
+  completedAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, arrivedAt])
+  @@index([doctorId, status])
+  @@index([patientId, arrivedAt])
+}
+
+model LabTest {
+  id             String     @id @default(cuid())
+  code           String     @unique
+  name           String
+  unit           String?
+  referenceLow   Float?
+  referenceHigh  Float?
+  referenceText  String?
+  isActive       Boolean    @default(true)
+  orders         LabOrder[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model LabOrder {
+  id            String         @id @default(cuid())
+  visitId       String
+  visit         Visit          @relation(fields: [visitId], references: [id])
+  labTestId     String
+  labTest       LabTest        @relation(fields: [labTestId], references: [id])
+  orderedById   String
+  orderedBy     User           @relation("LabOrderedBy", fields: [orderedById], references: [id])
+  completedById String?
+  completedBy   User?          @relation("LabCompletedBy", fields: [completedById], references: [id])
+  status        LabOrderStatus @default(WAITING)
+  resultValue   String?
+  resultFlag    ResultFlag?
+  resultNotes   String?
+  orderedAt     DateTime       @default(now())
+  completedAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status, orderedAt])
+  @@index([visitId, status])
+}
+
+model Medicine {
+  id          String             @id @default(cuid())
+  name        String
+  strength    String?
+  form        String?
+  isActive    Boolean            @default(true)
+  items       PrescriptionItem[]
+  createdAt   DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([name, strength, form])
+  @@index([name])
+}
+
+model Prescription {
+  id            String             @id @default(cuid())
+  visitId       String
+  visit         Visit              @relation(fields: [visitId], references: [id])
+  doctorId      String
+  doctor        User               @relation("PrescriptionDoctor", fields: [doctorId], references: [id])
+  dispensedById String?
+  dispensedBy   User?              @relation("PrescriptionDispensedBy", fields: [dispensedById], references: [id])
+  status        PrescriptionStatus @default(PENDING)
+  items         PrescriptionItem[]
+  createdAt     DateTime           @default(now())
+  dispensedAt   DateTime?
+  updatedAt     DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([visitId])
+}
+
+model PrescriptionItem {
+  id             String       @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicineId     String?
+  medicine       Medicine?    @relation(fields: [medicineId], references: [id])
+  medicineName   String
+  dosage         String
+  timing         String
+  days           Int
+  quantity       Int?
+  instructions   String?
+  createdAt      DateTime     @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
