@@ -1071,6 +1071,179 @@ function Pharmacy({
   );
 }
 
+
+type StaffUserRecord = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+  isActive: boolean;
+  dateOfBirth: string | null;
+  gender: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  qualification: string | null;
+  departmentName: string | null;
+  createdAt: string;
+};
+
+function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
+  const [users, setUsers] = useState<StaffUserRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [credentials, setCredentials] = useState<{ username: string; temporaryPassword: string; displayName: string; role: string } | null>(null);
+  const [form, setForm] = useState({
+    fullName: "", dateOfBirth: "", gender: "Female", phone: "", email: "", address: "",
+    qualification: "", departmentName: departments[0], role: "RECEPTION",
+  });
+
+  async function loadUsers() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/management/users", { credentials: "include" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not load staff users");
+      setUsers(data.users || []);
+      setError("");
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load staff users");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadUsers(); }, []);
+
+  async function createUser(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/management/users", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not create staff user");
+      setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
+      setUsers((current) => [...current, data.user].sort((a, b) => a.displayName.localeCompare(b.displayName)));
+      setForm({ ...form, fullName: "", dateOfBirth: "", phone: "", email: "", address: "", qualification: "" });
+      setNotice(`${data.user.displayName} created. Share the generated username and temporary password privately.`);
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Could not create staff user");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resetPassword(user: StaffUserRecord) {
+    setError("");
+    const response = await fetch(`/api/management/users/${user.id}/reset-password`, { method: "POST", credentials: "include" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { setError(data.error || "Could not reset password"); return; }
+    setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
+    setUsers((current) => current.map((item) => item.id === user.id ? data.user : item));
+    setNotice(`New temporary password generated for ${user.displayName}.`);
+  }
+
+  async function toggleActive(user: StaffUserRecord) {
+    setError("");
+    const response = await fetch(`/api/management/users/${user.id}/active`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !user.isActive }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { setError(data.error || "Could not update staff user"); return; }
+    setUsers((current) => current.map((item) => item.id === user.id ? data.user : item));
+    setNotice(`${user.displayName} ${data.user.isActive ? "activated" : "deactivated"}.`);
+  }
+
+  return (
+    <section className="panel staff-users-panel">
+      <div className="section-heading">
+        <div><p className="eyebrow">Management · Staff accounts</p><h2>Add user details</h2></div>
+        <span className="count">{users.length} users</span>
+      </div>
+      <p className="panel-copy">Add a receptionist, doctor, lab technician, pharmacy staff member, or management user. The system generates their username and temporary password for you to share privately.</p>
+
+      {error && <div className="form-error" role="alert">{error}</div>}
+
+      {credentials && (
+        <div className="credentials-card" role="status">
+          <div>
+            <p className="eyebrow">Login details created</p>
+            <h3>{credentials.displayName} · {credentials.role}</h3>
+            <p>Share these privately with this staff member. The password is shown only now; use Reset password if it is lost.</p>
+          </div>
+          <dl>
+            <div><dt>Username</dt><dd>{credentials.username}</dd></div>
+            <div><dt>Temporary password</dt><dd>{credentials.temporaryPassword}</dd></div>
+          </dl>
+          <button type="button" className="button secondary" onClick={() => navigator.clipboard?.writeText(`Username: ${credentials.username}\nTemporary password: ${credentials.temporaryPassword}`)}>Copy login details</button>
+        </div>
+      )}
+
+      <div className="staff-users-layout">
+        <form className="form-grid staff-user-form" onSubmit={createUser}>
+          <label className="wide">Full name<input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} placeholder="Example: Priya Sharma" /></label>
+          <label>Role
+            <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+              <option value="RECEPTION">Receptionist</option>
+              <option value="DOCTOR">Doctor</option>
+              <option value="LAB">Lab technician</option>
+              <option value="PHARMACY">Pharmacy</option>
+              <option value="MANAGEMENT">Management</option>
+            </select>
+          </label>
+          <label>Department
+            <select value={form.departmentName} onChange={(e) => setForm({ ...form, departmentName: e.target.value })}>
+              {departments.map((department) => <option key={department}>{department}</option>)}
+              <option>Reception</option><option>Laboratory</option><option>Pharmacy</option><option>Management</option>
+            </select>
+          </label>
+          <label>Date of birth<input required type="date" value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} /></label>
+          <label>Gender
+            <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+              <option>Female</option><option>Male</option><option>Other</option>
+            </select>
+          </label>
+          <label>Phone<input required inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Mobile number" /></label>
+          <label>Email <span className="optional">(optional)</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.com" /></label>
+          <label className="wide">Qualification <span className="optional">(optional)</span><input value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} placeholder="Example: MBBS, B.Sc MLT, B.Pharm" /></label>
+          <label className="wide">Address <span className="optional">(optional)</span><textarea rows={2} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Staff address" /></label>
+          <button className="button primary wide" type="submit" disabled={saving}>{saving ? "Creating user…" : "Create user & generate login"}</button>
+        </form>
+
+        <div className="staff-user-list" aria-label="Staff users">
+          <div className="staff-user-list-heading"><h3>Staff users</h3><button type="button" className="text-button" onClick={() => void loadUsers()}>Refresh</button></div>
+          {loading && <p className="empty">Loading staff users…</p>}
+          {!loading && users.map((user) => (
+            <article key={user.id} className="staff-user-card">
+              <div>
+                <strong>{user.displayName}</strong>
+                <span>{user.role} · {user.username}</span>
+                <small>{[user.departmentName, user.phone, user.dateOfBirth ? `DOB ${user.dateOfBirth}` : null].filter(Boolean).join(" · ")}</small>
+              </div>
+              <span className={user.isActive ? "user-status active" : "user-status"}>{user.isActive ? "Active" : "Inactive"}</span>
+              <div className="staff-user-actions">
+                <button type="button" onClick={() => void resetPassword(user)}>Reset password</button>
+                <button type="button" onClick={() => void toggleActive(user)}>{user.isActive ? "Deactivate" : "Activate"}</button>
+              </div>
+            </article>
+          ))}
+          {!loading && users.length === 0 && <p className="empty">No staff users found.</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (message: string) => void }) {
   const [range, setRange] = useState<DateRange>("today");
   const [customFrom, setCustomFrom] = useState(dateDaysAgo(30));
@@ -1116,6 +1289,8 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
   }
 
   return (
+    <>
+    <StaffUsers setNotice={setNotice} />
     <section className="panel management-panel">
       <div className="section-heading">
         <div><p className="eyebrow">Management reports</p><h2>Patient visits</h2></div>
@@ -1181,5 +1356,6 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
         {filtered.length === 0 && <p className="empty">No visits match these filters.</p>}
       </div>
     </section>
+    </>
   );
 }

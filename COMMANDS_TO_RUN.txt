@@ -286,3 +286,19 @@ npm run dev
 # Open http://localhost:5173
 # Windows users need PostgreSQL 17 and their own local .env setup;
 # do not run the Mac setup script on Windows.
+
+
+====================================================================
+11. UPDATE DATABASE FOR MANAGEMENT STAFF USERS - MAC
+====================================================================
+# After pulling the Management Add User update, stop the server with Ctrl + C.
+# Run setup once so PostgreSQL adds staff detail fields such as date of birth,
+# phone, email, address, and qualification. Existing users are kept.
+git pull origin main
+bash scripts/setup-local-mac.sh
+npm run dev
+
+# Then log in as management or admin and open Management > Add user details.
+# Management can create receptionist, doctor, lab, pharmacy, and management
+# users. The website generates a username and temporary password to share
+# privately with that staff member.

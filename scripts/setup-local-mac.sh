@@ -59,7 +59,7 @@ if [[ "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hospi
 fi
 
 npm run db:generate
-(cd apps/api && npx prisma migrate dev --name init)
+(cd apps/api && npx prisma migrate dev --name hospital_schema)
 npm run db:seed
 
 echo

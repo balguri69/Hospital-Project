@@ -60,6 +60,12 @@ model User {
   username     String      @unique
   passwordHash String
   displayName  String
+  dateOfBirth  DateTime?
+  gender       String?
+  phone        String?
+  email        String?
+  address      String?
+  qualification String?
   role         Role
   isActive     Boolean     @default(true)
   departmentId String?

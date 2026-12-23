@@ -736,3 +736,30 @@ footer {
   .patient-flow-panel ol { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .patient-flow-panel li { border-left:0; padding-left:0; }
 }
+
+
+/* Management staff user accounts */
+.staff-users-panel { margin-bottom:18px; }
+.form-error { margin:14px 0; padding:12px 14px; border:1px solid #fecaca; border-radius:12px; background:#fef2f2; color:#991b1b; font-weight:700; }
+.credentials-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,.8fr) auto; gap:18px; align-items:center; margin:16px 0; padding:18px; border:1px solid color-mix(in srgb,var(--accent) 35%,white); border-radius:16px; background:var(--accent-soft); }
+.credentials-card h3 { margin:5px 0 6px; }
+.credentials-card p:last-child { margin:0; color:#475467; line-height:1.45; }
+.credentials-card dl { display:grid; gap:9px; margin:0; }
+.credentials-card dl div { padding:11px 13px; border-radius:12px; background:#fff; }
+.credentials-card dt { color:#667085; font-size:.82rem; font-weight:750; }
+.credentials-card dd { margin:3px 0 0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:800; overflow-wrap:anywhere; }
+.staff-users-layout { display:grid; grid-template-columns:minmax(380px,.95fr) minmax(360px,1.05fr); gap:22px; align-items:start; margin-top:18px; }
+.optional { color:#98a2b3; font-weight:600; }
+.staff-user-list { min-width:0; }
+.staff-user-list-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:8px; }
+.staff-user-list-heading h3 { margin:0; }
+.staff-user-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 14px; padding:14px 2px; border-top:1px solid #edf0f3; }
+.staff-user-card strong,.staff-user-card span,.staff-user-card small { display:block; }
+.staff-user-card span,.staff-user-card small { margin-top:3px; color:#667085; font-size:.88rem; }
+.user-status { align-self:start; padding:5px 9px; border-radius:999px; background:#f1f5f9; color:#667085 !important; font-size:.8rem !important; font-weight:800; }
+.user-status.active { background:#dcfce7; color:#166534 !important; }
+.staff-user-actions { display:flex; gap:14px; grid-column:1 / -1; }
+.staff-user-actions button { padding:0; border:0; background:transparent; color:var(--accent-dark); font-weight:800; }
+@media (max-width:1000px) {
+  .staff-users-layout,.credentials-card { grid-template-columns:1fr; }
+}
