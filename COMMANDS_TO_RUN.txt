@@ -1,0 +1,9 @@
+git restore package.json apps/api/package.json package-lock.json README.md
+git pull origin main
+rm -rf node_modules apps/api/node_modules apps/web/node_modules
+npm ci
+npm ls prisma @prisma/client tar --all
+npm audit
+npm run typecheck
+npm test
+npm run build
