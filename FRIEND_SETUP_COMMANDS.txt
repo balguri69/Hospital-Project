@@ -1,0 +1,107 @@
+====================================================================
+HOSPITAL PROJECT - FRIEND SETUP COMMANDS
+====================================================================
+# Before starting:
+# 1. Accept Mukesh's GitHub collaborator invitation.
+# 2. Install VS Code, Git, and Node.js LTS.
+# 3. Sign in to VS Code with your own GitHub account.
+# 4. Do not copy Mukesh's GitHub password or apps/api/.env file.
+# 5. Copy commands only from the section you need.
+
+
+====================================================================
+1. CLONE THE REPOSITORY IN VS CODE
+====================================================================
+# Press Cmd + Shift + P on Mac or Ctrl + Shift + P on Windows.
+# Choose: Git: Clone
+# Paste this repository URL:
+https://github.com/balguri69/Hospital-Project.git
+
+# Choose a folder, then open the cloned Hospital-Project folder.
+# In VS Code, open Terminal > New Terminal.
+
+
+====================================================================
+2. INSTALL ALL PROJECT DEPENDENCIES IN ONE GO
+====================================================================
+# Run this inside the Hospital-Project folder.
+# It installs frontend/backend npm packages and generates Prisma Client.
+npm ci && npm run db:generate
+
+# Do not run: npm audit fix --force
+
+
+====================================================================
+3. MAC - DATABASE SETUP AND RUN IN ONE GO
+====================================================================
+# Mac only. This installs PostgreSQL 17 if Homebrew is available,
+# installs dependencies, creates the local database and staff accounts,
+# then starts the frontend and backend.
+brew install postgresql@17 && npm ci && npm run db:generate && bash scripts/setup-local-mac.sh && npm run dev
+
+# Open this address in the browser:
+http://localhost:5173
+
+# Stop the website with Ctrl + C.
+
+
+====================================================================
+4. WINDOWS - INSTALL TOOLS AND DEPENDENCIES
+====================================================================
+# Run these in Windows PowerShell if Git, Node.js, or PostgreSQL is missing.
+# After installation, close and reopen VS Code and its terminal.
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id PostgreSQL.PostgreSQL.17 -e
+
+# Then, inside the Hospital-Project folder, install all npm dependencies:
+npm ci
+npm run db:generate
+
+# Windows database/environment setup is not handled by the Mac script.
+# Do not run scripts/setup-local-mac.sh on Windows.
+
+
+====================================================================
+5. PULL LATEST CODE AND RUN AGAIN
+====================================================================
+# Use this whenever Mukesh pushes a new update.
+# Stop the old server first with Ctrl + C, then run:
+git pull origin main && npm run dev
+
+# Open:
+http://localhost:5173
+
+# Hard-refresh the browser:
+# Mac: Cmd + Shift + R
+# Windows: Ctrl + Shift + R
+
+
+====================================================================
+6. IF DEPENDENCIES CHANGED AFTER PULLING
+====================================================================
+git pull origin main
+npm ci
+npm run db:generate
+npm run dev
+
+
+====================================================================
+7. GET YOUR LOCAL STAFF PASSWORDS - MAC
+====================================================================
+# Run one command at a time in a new terminal.
+# Do not share the password output with anyone.
+grep '^SEED_ADMIN_PASSWORD=' apps/api/.env
+grep '^SEED_RECEPTION_PASSWORD=' apps/api/.env
+grep '^SEED_DOCTOR_PASSWORD=' apps/api/.env
+grep '^SEED_LAB_PASSWORD=' apps/api/.env
+grep '^SEED_PHARMACY_PASSWORD=' apps/api/.env
+grep '^SEED_MANAGEMENT_PASSWORD=' apps/api/.env
+
+# Usernames:
+# admin
+# reception
+# doctor
+# lab
+# pharmacy
+# management
