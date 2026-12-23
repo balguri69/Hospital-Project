@@ -1,3 +1,6 @@
-git pull origin main
-test -f apps/api/.env || cp .env.example apps/api/.env
-npm run dev
+brew --version
+brew install postgresql@17
+brew services start postgresql@17
+export PATH="$(brew --prefix)/opt/postgresql@17/bin:$PATH"
+psql --version
+pg_isready
