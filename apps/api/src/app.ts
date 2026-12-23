@@ -128,12 +128,17 @@ export function createApp() {
 
   app.post("/api/management/users", ...managementOnly, async (req, res) => {
     const parsed = createStaffUserSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: "Please complete the required staff details correctly." });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path?.join(".") || "staff details";
+      return res.status(400).json({ error: `Please check ${field}: ${issue?.message || "invalid value"}` });
+    }
     const data = parsed.data;
     const dateOfBirth = new Date(`${data.dateOfBirth}T00:00:00.000Z`);
     if (Number.isNaN(dateOfBirth.getTime()) || dateOfBirth > new Date()) {
       return res.status(400).json({ error: "Please enter a valid date of birth." });
     }
+    try {
     const department = data.departmentName
       ? await prisma.department.upsert({ where: { name: data.departmentName }, update: {}, create: { name: data.departmentName } })
       : null;
@@ -159,6 +164,10 @@ export function createApp() {
       data: { actorId: req.user?.id, action: "STAFF_USER_CREATED", entityType: "User", entityId: user.id, metadata: { username, role: user.role } },
     });
     return res.status(201).json({ user: publicStaffUser(user), credentials: { username, temporaryPassword: password } });
+    } catch (error) {
+      console.error("Failed to create staff user", error);
+      return res.status(500).json({ error: "Could not create staff user. Please restart the local server and run the database setup command in Section 11, then try again." });
+    }
   });
 
   app.post("/api/management/users/:id/reset-password", ...managementOnly, async (req, res) => {
