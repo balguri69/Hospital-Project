@@ -519,3 +519,44 @@ footer {
 .doctor-queue-card strong, .doctor-queue-card span { display: block; }
 .doctor-queue-card span { margin-top: 3px; color: #667085; font-size: 0.9rem; font-weight: 650; }
 .slip-head small { display: block; margin-top: 2px; color: #667085; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(15, 118, 110, 0.14), transparent 34rem),
+    linear-gradient(180deg, #ffffff, #f5f5f7);
+}
+.login-card {
+  width: min(100%, 520px);
+  padding: clamp(28px, 5vw, 44px);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  border-radius: 32px;
+  background: rgba(255,255,255,0.92);
+  box-shadow: 0 24px 70px rgba(17, 24, 39, 0.10);
+  text-align: left;
+}
+.brand-mark.large { width: 56px; height: 56px; margin-bottom: 22px; border-radius: 17px; font-size: 34px; font-weight: 850; }
+.login-card h1 { margin: 8px 0 12px; font-size: clamp(2.4rem, 7vw, 3.6rem); line-height: 0.98; letter-spacing: -0.055em; }
+.login-copy { color: #4b5563; font-size: 1.05rem; line-height: 1.55; }
+.login-page-form { display: grid; gap: 16px; margin-top: 26px; }
+.login-departments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.login-departments span { padding: 8px 11px; border-radius: 999px; background: #f3f4f6; color: #374151; font-size: 0.9rem; font-weight: 750; }
+.login-note { margin: 20px 0 0; }
+.department-banner {
+  max-width: 1240px;
+  margin: 0 auto 14px;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  border: 1px solid rgba(17,24,39,0.08);
+  border-radius: 18px;
+  background: white;
+  color: #4b5563;
+}
+.department-banner strong { color: #111827; }
+@media (max-width: 820px) { .department-banner { margin-inline: 18px; } }

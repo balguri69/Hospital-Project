@@ -114,7 +114,16 @@ grep -c '^SEED_ADMIN_PASSWORD=' apps/api/.env
 pwd
 ls -l apps/api/.env
 
-# Do not send the password output to anyone.
+# Local demo staff usernames for role-dashboard testing:
+# reception, doctor, lab, pharmacy, management
+# Show one demo password at a time. Do not share the output.
+grep '^SEED_RECEPTION_PASSWORD=' apps/api/.env
+grep '^SEED_DOCTOR_PASSWORD=' apps/api/.env
+grep '^SEED_LAB_PASSWORD=' apps/api/.env
+grep '^SEED_PHARMACY_PASSWORD=' apps/api/.env
+grep '^SEED_MANAGEMENT_PASSWORD=' apps/api/.env
+
+# Do not send any password output to anyone.
 
 
 ====================================================================

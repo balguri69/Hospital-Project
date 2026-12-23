@@ -214,7 +214,7 @@ export default function App() {
   const [notice, setNotice] = useState("Sample frontend preview is ready. Try the full patient flow across the role screens.");
   const [apiStatus, setApiStatus] = useState("Checking API…");
   const [staffUser, setStaffUser] = useState<StaffUser | null>(null);
-  const [showLogin, setShowLogin] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loginMessage, setLoginMessage] = useState("");
@@ -232,7 +232,8 @@ export default function App() {
         const data = await response.json();
         setStaffUser(data.user);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setAuthLoading(false));
   }, []);
 
   async function login(event: FormEvent) {
@@ -252,7 +253,6 @@ export default function App() {
       }
       setStaffUser(data.user);
       setPassword("");
-      setShowLogin(false);
       setLoginMessage(`Welcome, ${data.user.displayName}`);
     } catch {
       setLoginMessage("Cannot reach the hospital server.");
@@ -262,6 +262,7 @@ export default function App() {
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
     setStaffUser(null);
+    setRole("RECEPTION");
     setLoginMessage("Logged out.");
   }
 
@@ -280,6 +281,53 @@ export default function App() {
     [patients],
   );
 
+  useEffect(() => {
+    if (!staffUser || staffUser.role === "ADMIN") return;
+    if (staffUser.role && staffUser.role in roles) setRole(staffUser.role as Role);
+  }, [staffUser]);
+
+  if (authLoading) {
+    return (
+      <main className="login-page theme-reception">
+        <section className="login-card" aria-label="Loading Sasya hospital system">
+          <span className="brand-mark large" aria-hidden="true">S</span>
+          <p className="eyebrow">Sasya Multispecialty Hospital</p>
+          <h1>Opening your dashboard…</h1>
+          <p>Checking your staff session on the hospital server.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (!staffUser) {
+    return (
+      <main className="login-page theme-reception">
+        <section className="login-card" aria-label="Sasya staff login">
+          <span className="brand-mark large" aria-hidden="true">S</span>
+          <p className="eyebrow">Sasya Multispecialty Hospital</p>
+          <h1>Staff login</h1>
+          <p className="login-copy">Enter your username and password. Your credentials decide your dashboard — Reception, Doctor, Lab, Pharmacy, or Management.</p>
+          <form className="login-page-form" onSubmit={login}>
+            <label>
+              Username
+              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" placeholder="Your staff username" required autoFocus />
+            </label>
+            <label>
+              Password
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" placeholder="Your password" required />
+            </label>
+            <button type="submit" className="button primary full">Open my dashboard →</button>
+          </form>
+          {loginMessage && <p className="form-message" role="status">{loginMessage}</p>}
+          <div className="login-departments" aria-label="Dashboards opened by staff credentials">
+            <span>🪪 Reception</span><span>🩺 Doctor</span><span>🧪 Lab</span><span>💊 Pharmacy</span><span>📊 Management</span>
+          </div>
+          <p className="login-note"><span className={`api-pill ${apiStatus === "API connected" ? "online" : ""}`}>● {apiStatus}</span></p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className={`shell ${selectedRole.className}`}>
       <header className="topbar">
@@ -294,40 +342,10 @@ export default function App() {
           <span className={`api-pill ${apiStatus === "API connected" ? "online" : ""}`}>
             <span aria-hidden="true">●</span> {apiStatus}
           </span>
-          {staffUser ? (
-            <>
-              <span className="staff-chip">👤 {staffUser.displayName}</span>
-              <button type="button" className="button secondary" onClick={logout}>Log out</button>
-            </>
-          ) : (
-            <button type="button" className="button secondary" onClick={() => setShowLogin((value) => !value)} aria-expanded={showLogin}>
-              Staff login
-            </button>
-          )}
+          <span className="staff-chip">👤 {staffUser.displayName} · {staffUser.role}</span>
+          <button type="button" className="button secondary" onClick={logout}>Log out</button>
         </div>
       </header>
-
-      {showLogin && !staffUser && (
-        <section className="login-strip" aria-label="Staff login">
-          <div>
-            <p className="eyebrow">Real staff login</p>
-            <h2>Sign in to the hospital server</h2>
-            <p>Login and API health are connected. Department workflows below still use sample frontend data.</p>
-          </div>
-          <form className="login-form" onSubmit={login}>
-            <label>
-              Username
-              <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required />
-            </label>
-            <label>
-              Password
-              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
-            </label>
-            <button type="submit" className="button primary">Log in</button>
-          </form>
-          {loginMessage && <p className="form-message" role="status">{loginMessage}</p>}
-        </section>
-      )}
 
       <section className="hero" id="top">
         <div>
@@ -345,7 +363,8 @@ export default function App() {
         </aside>
       </section>
 
-      <nav className="role-nav" aria-label="Department screens">
+      {staffUser.role === "ADMIN" ? (
+      <nav className="role-nav" aria-label="Admin department preview">
         {(Object.keys(roles) as Role[]).map((item) => (
           <button
             key={item}
@@ -360,6 +379,13 @@ export default function App() {
           </button>
         ))}
       </nav>
+      ) : (
+        <div className="department-banner" role="status">
+          <span aria-hidden="true">{selectedRole.icon}</span>
+          <strong>{selectedRole.label} dashboard</strong>
+          <span>Opened from your staff credentials. Other departments are not available to this account.</span>
+        </div>
+      )}
 
       <div className="notice" role="status" aria-live="polite">{notice}</div>
 

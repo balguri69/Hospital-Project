@@ -57,6 +57,28 @@ async function main() {
       role: Role.ADMIN,
     },
   });
+
+  // Local testing only. The Mac setup script generates these passwords into
+  // apps/api/.env. Disable/change demo staff before using real patient data.
+  if (process.env.SEED_DEMO_STAFF === "true") {
+    const demoStaff = [
+      ["reception", "Reception Staff", Role.RECEPTION, process.env.SEED_RECEPTION_PASSWORD],
+      ["doctor", "Dr. Asha Rao", Role.DOCTOR, process.env.SEED_DOCTOR_PASSWORD],
+      ["lab", "Lab Technician", Role.LAB, process.env.SEED_LAB_PASSWORD],
+      ["pharmacy", "Pharmacy Staff", Role.PHARMACY, process.env.SEED_PHARMACY_PASSWORD],
+      ["management", "Hospital Management", Role.MANAGEMENT, process.env.SEED_MANAGEMENT_PASSWORD],
+    ] as const;
+
+    for (const [demoUsername, displayName, role, demoPassword] of demoStaff) {
+      if (!demoPassword) throw new Error(`Missing demo password for ${demoUsername}`);
+      const passwordHash = await bcrypt.hash(demoPassword, 12);
+      await prisma.user.upsert({
+        where: { username: demoUsername },
+        update: { displayName, role, passwordHash, isActive: true },
+        create: { username: demoUsername, displayName, role, passwordHash },
+      });
+    }
+  }
 }
 
 main()

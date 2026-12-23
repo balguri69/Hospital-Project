@@ -34,6 +34,24 @@ ENVEOF
   echo "Created apps/api/.env with generated local secrets"
 fi
 
+# Local demo staff accounts for testing role-based dashboards.
+# Passwords are generated into the private .env file, never into GitHub.
+ensure_env_secret() {
+  local key="$1"
+  if ! grep -q "^${key}=" "$ENV_FILE"; then
+    printf '%s="%s"\n' "$key" "$(openssl rand -base64 18 | tr -d '\n')" >> "$ENV_FILE"
+  fi
+}
+if ! grep -q '^SEED_DEMO_STAFF=' "$ENV_FILE"; then
+  printf 'SEED_DEMO_STAFF="true"\n' >> "$ENV_FILE"
+fi
+ensure_env_secret SEED_RECEPTION_PASSWORD
+ensure_env_secret SEED_DOCTOR_PASSWORD
+ensure_env_secret SEED_LAB_PASSWORD
+ensure_env_secret SEED_PHARMACY_PASSWORD
+ensure_env_secret SEED_MANAGEMENT_PASSWORD
+chmod 600 "$ENV_FILE"
+
 psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hospital_user') THEN CREATE ROLE hospital_user LOGIN CREATEDB PASSWORD '${DB_PASSWORD}'; ELSE ALTER ROLE hospital_user WITH LOGIN CREATEDB PASSWORD '${DB_PASSWORD}'; END IF; END \$\$;" >/dev/null
 
 if [[ "$(psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hospital_project'")" != "1" ]]; then
@@ -47,6 +65,8 @@ npm run db:seed
 echo
 echo "Local database setup complete."
 echo "Admin username: admin"
+echo "Demo staff usernames: reception, doctor, lab, pharmacy, management"
+echo "Demo passwords are stored in apps/api/.env. See Section 6 of COMMANDS_TO_RUN.txt."
 if [[ -n "$GENERATED_ADMIN_PASSWORD" ]]; then
   echo "Admin password: $GENERATED_ADMIN_PASSWORD"
   echo "Save this password now. It is also stored in apps/api/.env."
