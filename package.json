@@ -13,7 +13,8 @@
     "test": "npm run test --workspaces --if-present",
     "db:generate": "npm run db:generate --workspace @hospital/api",
     "db:migrate": "npm run db:migrate --workspace @hospital/api",
-    "db:seed": "npm run db:seed --workspace @hospital/api"
+    "db:seed": "npm run db:seed --workspace @hospital/api",
+    "dev": "node scripts/dev.mjs"
   },
   "engines": {
     "node": ">=20"
