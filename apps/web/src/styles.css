@@ -494,11 +494,15 @@ footer {
 @media print {
   /* OP slip printing: show only the slip card, not the whole webpage. */
   body.print-slip .shell > *:not(.workspace),
-  body.print-slip .workspace > *:not(.reception-grid),
-  body.print-slip .reception-grid > *:not(.slip),
+  body.print-slip .workspace > *:not(.reception-app),
+  body.print-slip .reception-app > *:not(.reception-main),
+  body.print-slip .reception-main > *:not(.print-slip-layout),
+  body.print-slip .print-slip-layout > *:not(.slip),
   body.print-slip .slip > *:not(.slip-card) { display: none !important; }
   body.print-slip .workspace,
-  body.print-slip .reception-grid,
+  body.print-slip .reception-app,
+  body.print-slip .reception-main,
+  body.print-slip .print-slip-layout,
   body.print-slip .slip { display: block !important; max-width: none; margin: 0; padding: 0; }
   body.print-slip .slip-card {
     width: 80mm;
@@ -619,4 +623,61 @@ footer {
   .doctor-queue-strip { grid-template-columns: 1fr 1fr; }
   .reception-grid { grid-template-columns: 1fr; }
   .patient-list { max-height:none; overflow:visible; }
+}
+
+
+/* Reception app with left-side feature menu */
+.reception-app { display:grid; grid-template-columns:230px minmax(0,1fr); gap:18px; align-items:start; }
+.reception-sidebar {
+  position:sticky; top:82px; padding:16px;
+  border:1px solid rgba(17,24,39,.08); border-radius:18px; background:#fff;
+  box-shadow:0 8px 28px rgba(17,24,39,.045);
+}
+.sidebar-heading { display:flex; gap:11px; align-items:center; padding:2px 4px 16px; border-bottom:1px solid #eef0f3; }
+.sidebar-heading > span { display:grid; place-items:center; width:42px; height:42px; border-radius:13px; background:var(--accent-soft); font-size:1.25rem; }
+.sidebar-heading strong,.sidebar-heading small { display:block; }
+.sidebar-heading small { margin-top:2px; color:#667085; font-size:.84rem; }
+.reception-sidebar nav { display:grid; gap:7px; margin-top:14px; }
+.reception-sidebar nav button {
+  display:flex; align-items:center; gap:11px; width:100%; min-height:54px; padding:9px 11px;
+  border:1px solid transparent; border-radius:13px; background:transparent; color:#344054; text-align:left;
+}
+.reception-sidebar nav button:hover { background:#f8fafc; border-color:#e5e7eb; }
+.reception-sidebar nav button.active { background:var(--accent); color:#fff; box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 24%,transparent); }
+.reception-sidebar nav strong,.reception-sidebar nav small { display:block; }
+.reception-sidebar nav small { margin-top:2px; color:#7a8699; font-size:.8rem; }
+.reception-sidebar nav button.active small { color:rgba(255,255,255,.82); }
+.nav-icon { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:10px; background:#f1f5f9; font-weight:850; }
+.reception-sidebar nav button.active .nav-icon { background:rgba(255,255,255,.18); }
+.sidebar-note { display:grid; gap:4px; margin-top:16px; padding:13px; border-radius:13px; background:#f8fafc; color:#667085; font-size:.88rem; }
+.sidebar-note strong { color:#1f2937; }
+.reception-main { min-width:0; }
+.reception-single { max-width:820px; margin:0 auto; }
+.overview-actions { display:flex; align-items:center; justify-content:space-between; gap:24px; }
+.overview-actions h2 { margin:5px 0 7px; font-size:1.45rem; letter-spacing:-.035em; }
+.overview-actions p:last-child { margin:0; color:#5f6b7a; line-height:1.5; }
+.action-buttons { display:flex; flex-wrap:wrap; gap:10px; }
+.patient-details-layout { display:grid; grid-template-columns:minmax(360px,.95fr) minmax(360px,1.05fr); gap:16px; align-items:start; }
+.detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 16px; }
+.detail-grid div { padding:12px; border:1px solid #edf0f3; border-radius:12px; background:#fbfbfc; }
+.detail-grid dt { color:#667085; font-size:.82rem; font-weight:750; }
+.detail-grid dd { margin:4px 0 0; font-weight:780; }
+.complaint-box { margin-bottom:16px; padding:14px; border-radius:13px; background:var(--accent-soft); }
+.complaint-box p { margin:6px 0 0; line-height:1.5; }
+.doctor-queue-detail-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+.doctor-queue-detail { display:grid; align-content:start; gap:9px; padding:16px; border:1px solid #e5e7eb; border-radius:15px; background:#fbfbfc; }
+.doctor-queue-detail > div strong,.doctor-queue-detail > div span { display:block; }
+.doctor-queue-detail > div span,.doctor-queue-detail p { color:#667085; font-size:.9rem; }
+.doctor-queue-detail button { display:flex; justify-content:space-between; gap:12px; padding:11px 12px; border:1px solid #e5e7eb; border-radius:11px; background:#fff; text-align:left; }
+.doctor-queue-detail button small { color:#667085; }
+.print-slip-layout { display:grid; grid-template-columns:minmax(300px,.85fr) minmax(340px,1fr); gap:16px; align-items:start; max-width:980px; margin:0 auto; }
+.print-slip-intro h2 { margin:5px 0 9px; font-size:1.65rem; letter-spacing:-.04em; }
+.print-slip-intro > p:not(.eyebrow) { color:#5f6b7a; line-height:1.55; }
+@media (max-width:900px) {
+  .reception-app { grid-template-columns:1fr; }
+  .reception-sidebar { position:static; }
+  .reception-sidebar nav { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+  .sidebar-note { display:none; }
+  .patient-details-layout,.print-slip-layout { grid-template-columns:1fr; }
+  .overview-actions { align-items:flex-start; flex-direction:column; }
 }

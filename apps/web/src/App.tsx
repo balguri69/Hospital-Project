@@ -435,6 +435,7 @@ function Reception({
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [view, setView] = useState<"overview" | "add-patient" | "patients" | "doctor-queues" | "print-slip">("overview");
   const [form, setForm] = useState({
     name: "", age: "", gender: "Female", phone: "", place: "", department: departments[0],
     doctor: doctorsByDepartment[departments[0]][0], complaint: "",
@@ -486,10 +487,42 @@ function Reception({
       prescription: [],
     });
     setForm({ ...form, name: "", age: "", phone: "", place: "", complaint: "" });
+    setView("print-slip");
   }
 
+  const navItems = [
+    { id: "overview", icon: "▦", label: "Overview", detail: `${dashboardCounts.today} today` },
+    { id: "add-patient", icon: "+", label: "Add Patient", detail: "New OP visit" },
+    { id: "patients", icon: "☰", label: "Patient Details", detail: `${dashboardCounts.today} records` },
+    { id: "doctor-queues", icon: "◷", label: "Doctor Queues", detail: `${dashboardCounts.waiting} waiting` },
+    { id: "print-slip", icon: "⎙", label: "Print OP Slip", detail: selectedPatient.patientCode },
+  ] as const;
+
   return (
-    <>
+    <div className="reception-app">
+      <aside className="reception-sidebar" aria-label="Reception menu">
+        <div className="sidebar-heading">
+          <span aria-hidden="true">🪪</span>
+          <div><strong>Reception</strong><small>Sasya OP desk</small></div>
+        </div>
+        <nav>
+          {navItems.map((item) => (
+            <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)} aria-current={view === item.id ? "page" : undefined}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-note">
+          <strong>Today</strong>
+          <span>{dashboardCounts.waiting} waiting for doctor</span>
+          <span>{dashboardCounts.completed} completed</span>
+        </div>
+      </aside>
+
+      <div className="reception-main">
+        {view === "overview" && (
+          <>
       <section className="panel reception-dashboard" aria-label="Sasya reception dashboard summary">
         <div className="section-heading">
           <div>
@@ -516,8 +549,23 @@ function Reception({
           ))}
         </div>
       </section>
+            <section className="panel overview-actions">
+              <div>
+                <p className="eyebrow">Reception work</p>
+                <h2>What do you want to do?</h2>
+                <p>Register a new OP patient, check today&apos;s patient details, or print the selected patient&apos;s OP slip.</p>
+              </div>
+              <div className="action-buttons">
+                <button type="button" className="button primary" onClick={() => setView("add-patient")}>+ Add Patient</button>
+                <button type="button" className="button secondary" onClick={() => setView("patients")}>Patient Details</button>
+                <button type="button" className="button secondary" onClick={() => setView("print-slip")}>Print OP Slip</button>
+              </div>
+            </section>
+          </>
+        )}
 
-    <div className="grid reception-grid">
+        {view === "add-patient" && (
+          <div className="reception-single">
       <section className="panel">
         <div className="section-heading">
           <div><p className="eyebrow">New OP visit</p><h2>Register patient</h2></div>
@@ -547,10 +595,14 @@ function Reception({
           <button className="button primary wide" type="submit">Register & send to doctor →</button>
         </form>
       </section>
+          </div>
+        )}
 
+        {view === "patients" && (
+          <div className="patient-details-layout">
       <section className="panel">
         <div className="section-heading">
-          <div><p className="eyebrow">Today&apos;s OP</p><h2>Patient queue</h2></div>
+          <div><p className="eyebrow">Today&apos;s OP</p><h2>Patient details</h2></div>
           <span className="count">{filtered.length}</span>
         </div>
         <div className="toolbar">
@@ -572,7 +624,65 @@ function Reception({
           {filtered.length === 0 && <p className="empty">No patients match this search.</p>}
         </div>
       </section>
+            <section className="panel patient-detail-card" aria-label="Selected patient details">
+              <div className="section-heading">
+                <div><p className="eyebrow">Selected patient</p><h2>{selectedPatient.name}</h2></div>
+                <StatusBadge status={selectedPatient.status} />
+              </div>
+              <dl className="detail-grid">
+                <div><dt>Patient ID</dt><dd>{selectedPatient.patientCode}</dd></div>
+                <div><dt>Visit ID</dt><dd>{selectedPatient.visitCode}</dd></div>
+                <div><dt>Age / Gender</dt><dd>{selectedPatient.age} / {selectedPatient.gender}</dd></div>
+                <div><dt>Phone</dt><dd>{selectedPatient.phone}</dd></div>
+                <div><dt>Place</dt><dd>{selectedPatient.place}</dd></div>
+                <div><dt>Time</dt><dd>{selectedPatient.time}</dd></div>
+                <div><dt>Department</dt><dd>{selectedPatient.department}</dd></div>
+                <div><dt>Doctor</dt><dd>{selectedPatient.doctor}</dd></div>
+              </dl>
+              <div className="complaint-box"><strong>Complaint</strong><p>{selectedPatient.complaint}</p></div>
+              <div className="action-buttons">
+                <button type="button" className="button primary" onClick={() => setView("print-slip")}>Print OP Slip</button>
+                <button type="button" className="button secondary" onClick={() => setView("add-patient")}>+ Add Another Patient</button>
+              </div>
+            </section>
+          </div>
+        )}
 
+        {view === "doctor-queues" && (
+          <section className="panel">
+            <div className="section-heading">
+              <div><p className="eyebrow">Doctor queues</p><h2>Patients waiting by doctor</h2></div>
+              <span className="count">{dashboardCounts.waiting} waiting</span>
+            </div>
+            <div className="doctor-queue-detail-grid">
+              {doctorQueues.map((item) => {
+                const waitingPatients = todayPatients.filter((patient) => patient.doctor === item.doctor && patient.status === "waiting_doctor");
+                return (
+                  <article key={item.doctor} className="doctor-queue-detail">
+                    <div><strong>{item.doctor}</strong><span>{item.waiting} waiting · {item.total} today</span></div>
+                    {waitingPatients.length ? waitingPatients.map((patient) => (
+                      <button key={patient.id} type="button" onClick={() => { onSelect(patient.id); setView("patients"); }}>
+                        <span>{patient.name}</span><small>{patient.patientCode} · {patient.time}</small>
+                      </button>
+                    )) : <p>No patients waiting.</p>}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {view === "print-slip" && (
+          <div className="print-slip-layout">
+            <section className="panel print-slip-intro">
+              <p className="eyebrow">OP slip</p>
+              <h2>Ready to print</h2>
+              <p>{selectedPatient.name} is assigned to {selectedPatient.doctor} in {selectedPatient.department}. Print the slip and give it to the patient.</p>
+              <div className="action-buttons">
+                <button type="button" className="button primary" onClick={() => setView("add-patient")}>+ Add Another Patient</button>
+                <button type="button" className="button secondary" onClick={() => setView("patients")}>Patient Details</button>
+              </div>
+            </section>
       <aside className="panel slip" aria-label="OP slip preview">
         <p className="eyebrow">OP slip preview</p>
         <div className="slip-card">
@@ -597,8 +707,10 @@ function Reception({
         </div>
         <button type="button" className="button secondary full" onClick={() => printWithMode("print-slip")}>Print OP slip</button>
       </aside>
+          </div>
+        )}
+      </div>
     </div>
-    </>
   );
 }
 
