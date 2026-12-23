@@ -511,3 +511,11 @@ footer {
   }
   body.print-slip .slip dl div { grid-template-columns: 82px 1fr; }
 }
+
+.reception-dashboard { margin-bottom: 18px; }
+.reception-metrics { margin-bottom: 14px; }
+.doctor-queue-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.doctor-queue-card { padding: 13px 15px; border: 1px solid #e5e7eb; border-radius: 16px; background: #fbfbfc; }
+.doctor-queue-card strong, .doctor-queue-card span { display: block; }
+.doctor-queue-card span { margin-top: 3px; color: #667085; font-size: 0.9rem; font-weight: 650; }
+.slip-head small { display: block; margin-top: 2px; color: #667085; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; }

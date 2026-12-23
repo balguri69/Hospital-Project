@@ -54,8 +54,8 @@ const roles: Record<Role, { label: string; icon: string; className: string; head
     label: "Reception",
     icon: "🪪",
     className: "theme-reception",
-    headline: "Register. Assign. Move the queue.",
-    summary: "Create the patient ID, print-ready OP slip, and send each visit to the right doctor.",
+    headline: "Sasya reception, at a glance.",
+    summary: "Register OP patients, watch every queue, assign doctors, and print the Sasya OP slip from one dashboard.",
   },
   DOCTOR: {
     label: "Doctor",
@@ -283,11 +283,11 @@ export default function App() {
   return (
     <main className={`shell ${selectedRole.className}`}>
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="Hospital Project home">
-          <span className="brand-mark" aria-hidden="true">+</span>
+        <a className="brand" href="#top" aria-label="Sasya Multispecialty Hospital home">
+          <span className="brand-mark" aria-hidden="true">S</span>
           <span>
-            <strong>Hospital Project</strong>
-            <small>Offline patient-flow system</small>
+            <strong>Sasya</strong>
+            <small>Multispecialty Hospital</small>
           </span>
         </a>
         <div className="topbar-actions">
@@ -331,7 +331,7 @@ export default function App() {
 
       <section className="hero" id="top">
         <div>
-          <p className="eyebrow">Frontend preview · Sample data</p>
+          <p className="eyebrow">Sasya Multispecialty Hospital · Frontend preview</p>
           <h1>{selectedRole.headline}</h1>
           <p className="hero-copy">{selectedRole.summary}</p>
         </div>
@@ -391,7 +391,7 @@ export default function App() {
       </section>
 
       <footer>
-        <span>Hospital Project · Local-first by design</span>
+        <span>Sasya Multispecialty Hospital · Local-first by design</span>
         <span>Sample patients only — do not enter real patient data in this preview.</span>
       </footer>
     </main>
@@ -438,6 +438,21 @@ function Reception({
     doctor: doctorsByDepartment[departments[0]][0], complaint: "",
   });
 
+  const todayPatients = patients.filter((patient) => patient.visitDate === dateDaysAgo(0));
+  const dashboardCounts = {
+    today: todayPatients.length,
+    waiting: todayPatients.filter((patient) => patient.status === "waiting_doctor").length,
+    lab: todayPatients.filter((patient) => patient.status === "in_lab").length,
+    reports: todayPatients.filter((patient) => patient.status === "report_ready").length,
+    pharmacy: todayPatients.filter((patient) => patient.status === "at_pharmacy").length,
+    completed: todayPatients.filter((patient) => patient.status === "completed").length,
+  };
+  const doctorQueues = Object.values(doctorsByDepartment).flat().map((doctor) => ({
+    doctor,
+    waiting: todayPatients.filter((patient) => patient.doctor === doctor && patient.status === "waiting_doctor").length,
+    total: todayPatients.filter((patient) => patient.doctor === doctor).length,
+  }));
+
   const filtered = patients.filter((patient) => {
     const text = `${patient.name} ${patient.patientCode} ${patient.visitCode} ${patient.phone} ${patient.place}`.toLowerCase();
     return text.includes(search.toLowerCase()) && (statusFilter === "all" || patient.status === statusFilter);
@@ -472,6 +487,33 @@ function Reception({
   }
 
   return (
+    <>
+      <section className="panel reception-dashboard" aria-label="Sasya reception dashboard summary">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Receptionist dashboard</p>
+            <h2>Today at Sasya</h2>
+          </div>
+          <span className="step">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
+        </div>
+        <div className="metric-grid reception-metrics">
+          <div className="metric"><span>🪪 Today&apos;s OP</span><strong>{dashboardCounts.today}</strong></div>
+          <div className="metric"><span>🩺 Waiting for doctor</span><strong>{dashboardCounts.waiting}</strong></div>
+          <div className="metric"><span>🧪 In lab</span><strong>{dashboardCounts.lab}</strong></div>
+          <div className="metric"><span>📄 Reports ready</span><strong>{dashboardCounts.reports}</strong></div>
+          <div className="metric"><span>💊 At pharmacy</span><strong>{dashboardCounts.pharmacy}</strong></div>
+          <div className="metric"><span>✅ Completed</span><strong>{dashboardCounts.completed}</strong></div>
+        </div>
+        <div className="doctor-queue-strip" aria-label="Doctor queue summary">
+          {doctorQueues.map((item) => (
+            <div key={item.doctor} className="doctor-queue-card">
+              <strong>{item.doctor}</strong>
+              <span>{item.waiting} waiting · {item.total} today</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
     <div className="grid reception-grid">
       <section className="panel">
         <div className="section-heading">
@@ -531,7 +573,10 @@ function Reception({
       <aside className="panel slip" aria-label="OP slip preview">
         <p className="eyebrow">OP slip preview</p>
         <div className="slip-card">
-          <div className="slip-head"><strong>Hospital Project</strong><span>OP Visit</span></div>
+          <div className="slip-head">
+            <div><strong>Sasya</strong><small>Multispecialty Hospital</small></div>
+            <span>OP Visit</span>
+          </div>
           <dl>
             <div><dt>Patient</dt><dd>{selectedPatient.name}</dd></div>
             <div><dt>Patient ID</dt><dd>{selectedPatient.patientCode}</dd></div>
@@ -539,13 +584,18 @@ function Reception({
             <div><dt>Age / Gender</dt><dd>{selectedPatient.age} / {selectedPatient.gender}</dd></div>
             <div><dt>Department</dt><dd>{selectedPatient.department}</dd></div>
             <div><dt>Doctor</dt><dd>{selectedPatient.doctor}</dd></div>
-            <div><dt>Time</dt><dd>{selectedPatient.visitDate} · {selectedPatient.time}</dd></div>
+            <div><dt>Date</dt><dd>{new Date(`${selectedPatient.visitDate}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</dd></div>
+            <div><dt>Time</dt><dd>{selectedPatient.time}</dd></div>
+            <div><dt>Token</dt><dd>{selectedPatient.visitCode.replace("V-", "")}</dd></div>
+            <div><dt>Place</dt><dd>{selectedPatient.place}</dd></div>
+            <div><dt>Phone</dt><dd>{selectedPatient.phone}</dd></div>
           </dl>
           <p className="slip-note">Please wait for your name to be called.</p>
         </div>
         <button type="button" className="button secondary full" onClick={() => printWithMode("print-slip")}>Print OP slip</button>
       </aside>
     </div>
+    </>
   );
 }
 
@@ -912,14 +962,14 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
       patient.labOrders.map((order) => `${order.test}: ${order.result || order.status}`).join("; "),
       patient.prescription.map((item) => `${item.medicine} (${item.days} days)`).join("; "),
     ]);
-    downloadFile("hospital-visits-sample.csv", [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n"), "text/csv;charset=utf-8");
+    downloadFile("sasya-hospital-visits-sample.csv", [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n"), "text/csv;charset=utf-8");
     setNotice("Sample CSV downloaded. Real exports will use PostgreSQL data after the management backend is connected.");
   }
 
   function exportExcel() {
     const rows = filtered.map((patient) => `<tr><td>${patient.patientCode}</td><td>${patient.visitCode}</td><td>${patient.name}</td><td>${patient.age}</td><td>${patient.gender}</td><td>${patient.department}</td><td>${patient.doctor}</td><td>${patient.visitDate}</td><td>${statusLabels[patient.status]}</td></tr>`).join("");
     const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr><th>Patient ID</th><th>Visit ID</th><th>Patient</th><th>Age</th><th>Gender</th><th>Department</th><th>Doctor</th><th>Date</th><th>Status</th></tr>${rows}</table></body></html>`;
-    downloadFile("hospital-visits-sample.xls", html, "application/vnd.ms-excel;charset=utf-8");
+    downloadFile("sasya-hospital-visits-sample.xls", html, "application/vnd.ms-excel;charset=utf-8");
     setNotice("Sample Excel file downloaded. Real .xlsx export comes with the management backend module.");
   }
 
