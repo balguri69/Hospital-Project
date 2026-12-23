@@ -1,3 +1,1 @@
-pwd
-ls -l apps/api/.env
-grep -c '^SEED_ADMIN_PASSWORD=' apps/api/.env
+grep '^SEED_ADMIN_PASSWORD=' apps/api/.env
