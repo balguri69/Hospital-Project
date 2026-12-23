@@ -1,2 +1,3 @@
 git pull origin main
+test -f apps/api/.env || cp .env.example apps/api/.env
 npm run dev
