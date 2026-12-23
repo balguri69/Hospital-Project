@@ -351,7 +351,7 @@ export default function App() {
         </div>
       </header>
 
-      {role !== "RECEPTION" && <section className="page-heading" id="top">
+      {role !== "RECEPTION" && role !== "MANAGEMENT" && <section className="page-heading" id="top">
         <div>
           <p className="eyebrow">Sasya Multispecialty Hospital</p>
           <h1>{selectedRole.label}</h1>
@@ -390,7 +390,7 @@ export default function App() {
         )}
         {role === "LAB" && <Lab patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
         {role === "PHARMACY" && <Pharmacy patients={patients} updatePatient={updatePatient} setNotice={setNotice} />}
-        {role === "MANAGEMENT" && <Management patients={patients} setNotice={setNotice} />}
+        {role === "MANAGEMENT" && <Management staffName={staffUser.displayName} patients={patients} setNotice={setNotice} />}
       </section>
 
       <footer>
@@ -1088,7 +1088,7 @@ type StaffUserRecord = {
   createdAt: string;
 };
 
-function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
+function StaffUsers({ view, setNotice, onUsersChange }: { view: "add-user" | "staff-users"; setNotice: (message: string) => void; onUsersChange: (users: StaffUserRecord[]) => void }) {
   const [users, setUsers] = useState<StaffUserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1106,6 +1106,7 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not load staff users");
       setUsers(data.users || []);
+      onUsersChange(data.users || []);
       setError("");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load staff users");
@@ -1130,7 +1131,7 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not create staff user");
       setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
-      setUsers((current) => [...current, data.user].sort((a, b) => a.displayName.localeCompare(b.displayName)));
+      setUsers((current) => { const next = [...current, data.user].sort((a, b) => a.displayName.localeCompare(b.displayName)); onUsersChange(next); return next; });
       setForm({ ...form, fullName: "", dateOfBirth: "", phone: "", email: "", address: "", qualification: "" });
       setNotice(`${data.user.displayName} created. Share the generated username and temporary password privately.`);
     } catch (createError) {
@@ -1146,7 +1147,7 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) { setError(data.error || "Could not reset password"); return; }
     setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
-    setUsers((current) => current.map((item) => item.id === user.id ? data.user : item));
+    setUsers((current) => { const next = current.map((item) => item.id === user.id ? data.user : item); onUsersChange(next); return next; });
     setNotice(`New temporary password generated for ${user.displayName}.`);
   }
 
@@ -1160,14 +1161,14 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) { setError(data.error || "Could not update staff user"); return; }
-    setUsers((current) => current.map((item) => item.id === user.id ? data.user : item));
+    setUsers((current) => { const next = current.map((item) => item.id === user.id ? data.user : item); onUsersChange(next); return next; });
     setNotice(`${user.displayName} ${data.user.isActive ? "activated" : "deactivated"}.`);
   }
 
   return (
     <section className="panel staff-users-panel">
       <div className="section-heading">
-        <div><p className="eyebrow">Management · Staff accounts</p><h2>Add user details</h2></div>
+        <div><p className="eyebrow">Management · Staff accounts</p><h2>{view === "add-user" ? "Add user details" : "Staff users"}</h2></div>
         <span className="count">{users.length} users</span>
       </div>
       <p className="panel-copy">Add a receptionist, doctor, lab technician, pharmacy staff member, or management user. The system generates their username and temporary password for you to share privately.</p>
@@ -1189,8 +1190,8 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
         </div>
       )}
 
-      <div className="staff-users-layout">
-        <form className="form-grid staff-user-form" onSubmit={createUser}>
+      <div className="staff-users-layout management-single-layout">
+        {view === "add-user" && <form className="form-grid staff-user-form" onSubmit={createUser}>
           <label className="wide">Full name<input required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} placeholder="Example: Priya Sharma" /></label>
           <label>Role
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
@@ -1218,9 +1219,9 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
           <label className="wide">Qualification <span className="optional">(optional)</span><input value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} placeholder="Example: MBBS, B.Sc MLT, B.Pharm" /></label>
           <label className="wide">Address <span className="optional">(optional)</span><textarea rows={2} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Staff address" /></label>
           <button className="button primary wide" type="submit" disabled={saving}>{saving ? "Creating user…" : "Create user & generate login"}</button>
-        </form>
+        </form>}
 
-        <div className="staff-user-list" aria-label="Staff users">
+        {view === "staff-users" && <div className="staff-user-list" aria-label="Staff users">
           <div className="staff-user-list-heading"><h3>Staff users</h3><button type="button" className="text-button" onClick={() => void loadUsers()}>Refresh</button></div>
           {loading && <p className="empty">Loading staff users…</p>}
           {!loading && users.map((user) => (
@@ -1238,13 +1239,22 @@ function StaffUsers({ setNotice }: { setNotice: (message: string) => void }) {
             </article>
           ))}
           {!loading && users.length === 0 && <p className="empty">No staff users found.</p>}
-        </div>
+        </div>}
       </div>
     </section>
   );
 }
 
-function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (message: string) => void }) {
+function Management({ staffName, patients, setNotice }: { staffName: string; patients: Patient[]; setNotice: (message: string) => void }) {
+  const [view, setView] = useState<"overview" | "add-user" | "staff-users" | "reports">("overview");
+  const [staffUsers, setStaffUsers] = useState<StaffUserRecord[]>([]);
+
+  useEffect(() => {
+    fetch("/api/management/users", { credentials: "include" })
+      .then((response) => response.ok ? response.json() : { users: [] })
+      .then((data) => setStaffUsers(data.users || []))
+      .catch(() => undefined);
+  }, []);
   const [range, setRange] = useState<DateRange>("today");
   const [customFrom, setCustomFrom] = useState(dateDaysAgo(30));
   const [customTo, setCustomTo] = useState(dateDaysAgo(0));
@@ -1288,9 +1298,121 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
     setNotice("Sample Excel file downloaded. Real .xlsx export comes with the management backend module.");
   }
 
+  const todayPatients = patients.filter((patient) => patient.visitDate === dateDaysAgo(0));
+  const todayCounts = {
+    total: todayPatients.length,
+    waiting: todayPatients.filter((patient) => patient.status === "waiting_doctor").length,
+    lab: todayPatients.filter((patient) => patient.status === "in_lab").length,
+    reports: todayPatients.filter((patient) => patient.status === "report_ready").length,
+    pharmacy: todayPatients.filter((patient) => patient.status === "at_pharmacy").length,
+    completed: todayPatients.filter((patient) => patient.status === "completed").length,
+  };
+  const activeStaff = staffUsers.filter((user) => user.isActive).length;
+  const navItems = [
+    { id: "overview", icon: "▦", label: "Overview", detail: `${todayCounts.total} visits today` },
+    { id: "add-user", icon: "+", label: "Add User Details", detail: "Create staff login" },
+    { id: "staff-users", icon: "☰", label: "Staff Users", detail: `${staffUsers.length} accounts` },
+    { id: "reports", icon: "⎙", label: "Patient Reports", detail: "Excel · CSV · PDF" },
+  ] as const;
+
   return (
-    <>
-    <StaffUsers setNotice={setNotice} />
+    <div className="reception-app management-app">
+      <aside className="reception-sidebar" aria-label="Management menu">
+        <div className="sidebar-heading">
+          <span aria-hidden="true">📊</span>
+          <div><strong>{staffName}</strong><small>Management · Sasya Hospital</small></div>
+        </div>
+        <nav>
+          {navItems.map((item) => (
+            <button key={item.id} type="button" className={view === item.id ? "active" : ""} onClick={() => setView(item.id)} aria-current={view === item.id ? "page" : undefined}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span><strong>{item.label}</strong><small>{item.detail}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-note">
+          <strong>Hospital today</strong>
+          <span>{todayCounts.total} OP visits</span>
+          <span>{todayCounts.completed} completed</span>
+          <span>{activeStaff} active staff accounts</span>
+        </div>
+      </aside>
+
+      <div className="reception-main">
+        {(view === "add-user" || view === "staff-users") && (
+          <StaffUsers view={view} setNotice={setNotice} onUsersChange={setStaffUsers} />
+        )}
+
+        {view === "overview" && (
+          <div className="overview-page">
+            <header className="overview-header">
+              <div>
+                <p className="eyebrow">Welcome, {staffName}</p>
+                <h2>Hospital overview</h2>
+                <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · Patient flow, staff accounts, and reports</p>
+              </div>
+              <button type="button" className="button primary" onClick={() => setView("add-user")}>+ Add User</button>
+            </header>
+
+            <section className="overview-kpis" aria-label="Today's hospital counts">
+              <button type="button" onClick={() => setView("reports")}><span>Today&apos;s OP</span><strong>{todayCounts.total}</strong><small>All visits</small></button>
+              <button type="button" onClick={() => setView("reports")}><span>Waiting</span><strong>{todayCounts.waiting}</strong><small>For doctor</small></button>
+              <button type="button" onClick={() => setView("reports")}><span>In lab</span><strong>{todayCounts.lab}</strong><small>Tests running</small></button>
+              <button type="button" onClick={() => setView("reports")}><span>Reports ready</span><strong>{todayCounts.reports}</strong><small>Doctor review</small></button>
+              <button type="button" onClick={() => setView("reports")}><span>At pharmacy</span><strong>{todayCounts.pharmacy}</strong><small>Dispensing</small></button>
+              <button type="button" onClick={() => setView("reports")}><span>Completed</span><strong>{todayCounts.completed}</strong><small>Visits finished</small></button>
+            </section>
+
+            <div className="overview-columns">
+              <section className="panel overview-list-panel">
+                <div className="section-heading">
+                  <div><p className="eyebrow">Patient flow</p><h2>Where patients are now</h2></div>
+                  <button type="button" className="text-button" onClick={() => setView("reports")}>Open reports →</button>
+                </div>
+                <div className="management-flow-list">
+                  {[
+                    ["Waiting for doctor", todayCounts.waiting],
+                    ["In lab", todayCounts.lab],
+                    ["Reports ready", todayCounts.reports],
+                    ["At pharmacy", todayCounts.pharmacy],
+                    ["Completed", todayCounts.completed],
+                  ].map(([label, value]) => (
+                    <button key={label} type="button" onClick={() => setView("reports")}>
+                      <span>{label}</span><strong>{value}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="panel overview-list-panel">
+                <div className="section-heading">
+                  <div><p className="eyebrow">Staff accounts</p><h2>Hospital team</h2></div>
+                  <span className="count">{activeStaff} active</span>
+                </div>
+                <div className="management-flow-list">
+                  {["RECEPTION", "DOCTOR", "LAB", "PHARMACY", "MANAGEMENT"].map((roleName) => (
+                    <button key={roleName} type="button" onClick={() => setView("staff-users")}>
+                      <span>{roleName}</span>
+                      <strong>{staffUsers.filter((user) => user.role === roleName && user.isActive).length}</strong>
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="button secondary management-overview-action" onClick={() => setView("add-user")}>Add staff user</button>
+              </section>
+            </div>
+
+            <section className="panel management-export-panel">
+              <div>
+                <p className="eyebrow">Reports & exports</p>
+                <h2>Download hospital data yourself</h2>
+                <p>Choose today, this week, this month, or custom dates in Patient Reports, then download Excel, CSV, or print/PDF.</p>
+              </div>
+              <button type="button" className="button primary" onClick={() => setView("reports")}>Open Patient Reports</button>
+            </section>
+          </div>
+        )}
+
+        {view === "reports" && (
     <section className="panel management-panel">
       <div className="section-heading">
         <div><p className="eyebrow">Management reports</p><h2>Patient visits</h2></div>
@@ -1356,6 +1478,8 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
         {filtered.length === 0 && <p className="empty">No visits match these filters.</p>}
       </div>
     </section>
-    </>
+        )}
+      </div>
+    </div>
   );
 }

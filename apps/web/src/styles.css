@@ -763,3 +763,22 @@ footer {
 @media (max-width:1000px) {
   .staff-users-layout,.credentials-card { grid-template-columns:1fr; }
 }
+
+
+/* Management dashboard redesign */
+.management-app .staff-users-panel { margin-bottom:0; }
+.management-single-layout { grid-template-columns:minmax(0,820px); justify-content:center; }
+.management-flow-list { display:grid; }
+.management-flow-list button { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:13px 2px; border:0; border-top:1px solid #edf0f3; background:transparent; color:#344054; text-align:left; }
+.management-flow-list button:first-child { border-top:0; padding-top:2px; }
+.management-flow-list strong { display:grid; place-items:center; min-width:38px; min-height:34px; padding:0 10px; border-radius:10px; background:var(--accent-soft); color:var(--accent-dark); }
+.management-overview-action { margin-top:14px; }
+.management-export-panel { display:flex; align-items:center; justify-content:space-between; gap:24px; }
+.management-export-panel h2 { margin:5px 0 7px; }
+.management-export-panel p:last-child { margin:0; color:#5f6b7a; line-height:1.5; }
+.management-panel .table-wrap { overflow-x:auto; }
+.management-panel table { min-width:980px; }
+.management-panel td:first-child { min-width:190px; }
+@media (max-width:680px) {
+  .management-export-panel { align-items:flex-start; flex-direction:column; }
+}
