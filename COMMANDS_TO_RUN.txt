@@ -236,3 +236,22 @@ git pull origin main
 # Then stop the old dev server with Ctrl + C in its terminal,
 # start it again, and hard-refresh the browser with Cmd + Shift + R.
 npm run dev
+
+
+--------------------------------------------------------------------
+9.8 Reception dashboard still shows the old large heading
+--------------------------------------------------------------------
+# First stop the running server with Ctrl + C in its terminal.
+# Then go to the project folder and pull the professional layout update.
+cd ~/Documents/Hospital-Project
+git status --short --branch
+git pull origin main
+git log --oneline -1
+
+# This should print a number greater than 0.
+grep -c 'page-heading' apps/web/src/App.tsx
+
+# Start the website again.
+npm run dev
+
+# Open http://localhost:5173 and hard-refresh with Cmd + Shift + R.
