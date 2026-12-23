@@ -255,3 +255,34 @@ grep -c 'page-heading' apps/web/src/App.tsx
 npm run dev
 
 # Open http://localhost:5173 and hard-refresh with Cmd + Shift + R.
+
+
+====================================================================
+10. FRIEND / TEAM MEMBER FIRST-TIME SETUP
+====================================================================
+# Mukesh first invites the friend from GitHub:
+# Repository > Settings > Collaborators > Add people
+# Give Write access if the friend will push code, or Read access
+# if the friend only needs to pull and run the project.
+# The friend must accept the invitation before cloning the private repo.
+#
+# In VS Code, press Cmd + Shift + P on Mac or Ctrl + Shift + P on Windows,
+# choose Git: Clone, and paste this repository URL:
+# https://github.com/balguri69/Hospital-Project.git
+# Sign in with the friend's own GitHub account. Never share Mukesh's
+# GitHub password or apps/api/.env file.
+#
+# After cloning and opening the Hospital-Project folder in VS Code,
+# open Terminal > New Terminal and run:
+npm ci
+npm run db:generate
+
+# Mac only: after installing PostgreSQL 17 using Section 4, run:
+bash scripts/setup-local-mac.sh
+
+# Then start the website:
+npm run dev
+
+# Open http://localhost:5173
+# Windows users need PostgreSQL 17 and their own local .env setup;
+# do not run the Mac setup script on Windows.
