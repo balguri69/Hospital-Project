@@ -1,6 +1,2 @@
-brew --version
-brew install postgresql@17
-brew services start postgresql@17
-export PATH="$(brew --prefix)/opt/postgresql@17/bin:$PATH"
-psql --version
-pg_isready
+git pull origin main
+bash scripts/setup-local-mac.sh
