@@ -1,8 +1,8 @@
-git restore package.json apps/api/package.json package-lock.json README.md
 git pull origin main
-rm -rf node_modules apps/api/node_modules apps/web/node_modules
+rm -rf node_modules apps/api/node_modules apps/web/node_modules apps/api/dist apps/web/dist
 npm ci
-npm ls prisma @prisma/client tar --all
+npm run db:generate
+npm ls prisma @prisma/client tar effect mysql2 --all
 npm audit
 npm run typecheck
 npm test
