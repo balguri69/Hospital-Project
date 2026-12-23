@@ -351,27 +351,17 @@ export default function App() {
         </div>
       </header>
 
-      <section className="hero" id="top">
+      <section className="page-heading" id="top">
         <div>
-          <p className="eyebrow">Sasya Multispecialty Hospital · Frontend preview</p>
-          <h1>{selectedRole.headline}</h1>
-          <p className="hero-copy">{selectedRole.summary}</p>
+          <p className="eyebrow">Sasya Multispecialty Hospital</p>
+          <h1>{selectedRole.label}</h1>
+          <p>{selectedRole.summary}</p>
         </div>
-        <aside className="hero-card" aria-label="Preview status">
-          <strong>What is connected?</strong>
-          <ul>
-            <li>✅ Staff login and API health</li>
-            <li>🧪 Department screens use sample data</li>
-            <li>🔐 Dashboard access follows staff credentials</li>
-          </ul>
-        </aside>
+        <div className="page-heading-meta" aria-label="Dashboard status">
+          <span>{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
+          <span>Sample data</span>
+        </div>
       </section>
-
-      <div className="department-banner" role="status">
-        <span aria-hidden="true">{selectedRole.icon}</span>
-        <strong>{selectedRole.label} dashboard</strong>
-        <span>Opened from your staff credentials. To open another department, log out and sign in with that department&apos;s account.</span>
-      </div>
 
       <div className="notice" role="status" aria-live="polite">{notice}</div>
 
@@ -465,7 +455,7 @@ function Reception({
     total: todayPatients.filter((patient) => patient.doctor === doctor).length,
   }));
 
-  const filtered = patients.filter((patient) => {
+  const filtered = todayPatients.filter((patient) => {
     const text = `${patient.name} ${patient.patientCode} ${patient.visitCode} ${patient.phone} ${patient.place}`.toLowerCase();
     return text.includes(search.toLowerCase()) && (statusFilter === "all" || patient.status === statusFilter);
   });
@@ -503,19 +493,20 @@ function Reception({
       <section className="panel reception-dashboard" aria-label="Sasya reception dashboard summary">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Receptionist dashboard</p>
+            <p className="eyebrow">Overview</p>
             <h2>Today at Sasya</h2>
           </div>
           <span className="step">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
         </div>
         <div className="metric-grid reception-metrics">
-          <div className="metric"><span>🪪 Today&apos;s OP</span><strong>{dashboardCounts.today}</strong></div>
-          <div className="metric"><span>🩺 Waiting for doctor</span><strong>{dashboardCounts.waiting}</strong></div>
-          <div className="metric"><span>🧪 In lab</span><strong>{dashboardCounts.lab}</strong></div>
-          <div className="metric"><span>📄 Reports ready</span><strong>{dashboardCounts.reports}</strong></div>
-          <div className="metric"><span>💊 At pharmacy</span><strong>{dashboardCounts.pharmacy}</strong></div>
-          <div className="metric"><span>✅ Completed</span><strong>{dashboardCounts.completed}</strong></div>
+          <div className="metric"><span>Today&apos;s OP</span><strong>{dashboardCounts.today}</strong></div>
+          <div className="metric"><span>Waiting for doctor</span><strong>{dashboardCounts.waiting}</strong></div>
+          <div className="metric"><span>In lab</span><strong>{dashboardCounts.lab}</strong></div>
+          <div className="metric"><span>Reports ready</span><strong>{dashboardCounts.reports}</strong></div>
+          <div className="metric"><span>At pharmacy</span><strong>{dashboardCounts.pharmacy}</strong></div>
+          <div className="metric"><span>Completed</span><strong>{dashboardCounts.completed}</strong></div>
         </div>
+        <div className="doctor-queue-heading"><h3>Doctor queues</h3><span>Waiting patients by doctor</span></div>
         <div className="doctor-queue-strip" aria-label="Doctor queue summary">
           {doctorQueues.map((item) => (
             <div key={item.doctor} className="doctor-queue-card">
@@ -948,7 +939,7 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
   const [department, setDepartment] = useState("all");
   const [status, setStatus] = useState("all");
 
-  const filtered = patients.filter((patient) => {
+  const filtered = todayPatients.filter((patient) => {
     const inRange =
       range === "today" ? patient.visitDate === dateDaysAgo(0)
       : range === "week" ? patient.visitDate >= dateDaysAgo(7)
