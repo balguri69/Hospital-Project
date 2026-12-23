@@ -351,7 +351,7 @@ export default function App() {
         </div>
       </header>
 
-      <section className="page-heading" id="top">
+      {role !== "RECEPTION" && <section className="page-heading" id="top">
         <div>
           <p className="eyebrow">Sasya Multispecialty Hospital</p>
           <h1>{selectedRole.label}</h1>
@@ -361,7 +361,7 @@ export default function App() {
           <span>{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span>
           <span>Sample data</span>
         </div>
-      </section>
+      </section>}
 
       <div className="notice" role="status" aria-live="polite">{notice}</div>
 
@@ -522,46 +522,70 @@ function Reception({
 
       <div className="reception-main">
         {view === "overview" && (
-          <>
-      <section className="panel reception-dashboard" aria-label="Sasya reception dashboard summary">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Overview</p>
-            <h2>Today at Sasya</h2>
-          </div>
-          <span className="step">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>
-        </div>
-        <div className="metric-grid reception-metrics">
-          <div className="metric"><span>Today&apos;s OP</span><strong>{dashboardCounts.today}</strong></div>
-          <div className="metric"><span>Waiting for doctor</span><strong>{dashboardCounts.waiting}</strong></div>
-          <div className="metric"><span>In lab</span><strong>{dashboardCounts.lab}</strong></div>
-          <div className="metric"><span>Reports ready</span><strong>{dashboardCounts.reports}</strong></div>
-          <div className="metric"><span>At pharmacy</span><strong>{dashboardCounts.pharmacy}</strong></div>
-          <div className="metric"><span>Completed</span><strong>{dashboardCounts.completed}</strong></div>
-        </div>
-        <div className="doctor-queue-heading"><h3>Doctor queues</h3><span>Waiting patients by doctor</span></div>
-        <div className="doctor-queue-strip" aria-label="Doctor queue summary">
-          {doctorQueues.map((item) => (
-            <div key={item.doctor} className="doctor-queue-card">
-              <strong>{item.doctor}</strong>
-              <span>{item.waiting} waiting · {item.total} today</span>
-            </div>
-          ))}
-        </div>
-      </section>
-            <section className="panel overview-actions">
+          <div className="overview-page">
+            <header className="overview-header">
               <div>
-                <p className="eyebrow">Reception work</p>
-                <h2>What do you want to do?</h2>
-                <p>Register a new OP patient, check today&apos;s patient details, or print the selected patient&apos;s OP slip.</p>
+                <p className="eyebrow">Reception overview</p>
+                <h2>Today at Sasya</h2>
+                <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · OP registration and patient flow</p>
               </div>
-              <div className="action-buttons">
-                <button type="button" className="button primary" onClick={() => setView("add-patient")}>+ Add Patient</button>
-                <button type="button" className="button secondary" onClick={() => setView("patients")}>Patient Details</button>
-                <button type="button" className="button secondary" onClick={() => setView("print-slip")}>Print OP Slip</button>
-              </div>
+              <button type="button" className="button primary" onClick={() => setView("add-patient")}>+ Add Patient</button>
+            </header>
+
+            <section className="overview-kpis" aria-label="Today's patient counts">
+              <button type="button" onClick={() => setView("patients")}><span>Today&apos;s OP</span><strong>{dashboardCounts.today}</strong><small>All registrations</small></button>
+              <button type="button" onClick={() => setView("doctor-queues")}><span>Waiting for doctor</span><strong>{dashboardCounts.waiting}</strong><small>Needs consultation</small></button>
+              <button type="button" onClick={() => setView("patients")}><span>In lab</span><strong>{dashboardCounts.lab}</strong><small>Tests in progress</small></button>
+              <button type="button" onClick={() => setView("patients")}><span>Reports ready</span><strong>{dashboardCounts.reports}</strong><small>Doctor review</small></button>
+              <button type="button" onClick={() => setView("patients")}><span>At pharmacy</span><strong>{dashboardCounts.pharmacy}</strong><small>Medicine dispensing</small></button>
+              <button type="button" onClick={() => setView("patients")}><span>Completed</span><strong>{dashboardCounts.completed}</strong><small>Visits finished</small></button>
             </section>
-          </>
+
+            <div className="overview-columns">
+              <section className="panel overview-list-panel">
+                <div className="section-heading">
+                  <div><p className="eyebrow">Next patients</p><h2>Waiting for doctor</h2></div>
+                  <button type="button" className="text-button" onClick={() => setView("doctor-queues")}>View queues →</button>
+                </div>
+                <div className="overview-patient-list">
+                  {todayPatients.filter((patient) => patient.status === "waiting_doctor").map((patient) => (
+                    <button key={patient.id} type="button" onClick={() => { onSelect(patient.id); setView("patients"); }}>
+                      <span className="queue-token">{patient.visitCode.replace("V-", "")}</span>
+                      <span className="overview-patient-main"><strong>{patient.name}</strong><small>{patient.patientCode} · {patient.age} yrs · {patient.gender} · {patient.time}</small></span>
+                      <span className="overview-patient-doctor"><strong>{patient.doctor}</strong><small>{patient.department}</small></span>
+                    </button>
+                  ))}
+                  {dashboardCounts.waiting === 0 && <p className="empty">No patients are waiting for a doctor.</p>}
+                </div>
+              </section>
+
+              <section className="panel overview-list-panel">
+                <div className="section-heading">
+                  <div><p className="eyebrow">Doctors</p><h2>Queue summary</h2></div>
+                  <span className="count">{dashboardCounts.waiting} waiting</span>
+                </div>
+                <div className="doctor-summary-list">
+                  {doctorQueues.map((item) => (
+                    <button key={item.doctor} type="button" onClick={() => setView("doctor-queues")}>
+                      <span><strong>{item.doctor}</strong><small>{item.total} patients today</small></span>
+                      <span className={item.waiting ? "queue-count active" : "queue-count"}>{item.waiting}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <section className="panel patient-flow-panel" aria-label="Patient flow summary">
+              <div><p className="eyebrow">Patient flow</p><h2>Where patients are now</h2></div>
+              <ol>
+                <li><span>Reception</span><strong>{dashboardCounts.today}</strong></li>
+                <li><span>Doctor</span><strong>{dashboardCounts.waiting + dashboardCounts.reports}</strong></li>
+                <li><span>Lab</span><strong>{dashboardCounts.lab}</strong></li>
+                <li><span>Pharmacy</span><strong>{dashboardCounts.pharmacy}</strong></li>
+                <li><span>Completed</span><strong>{dashboardCounts.completed}</strong></li>
+              </ol>
+            </section>
+          </div>
         )}
 
         {view === "add-patient" && (

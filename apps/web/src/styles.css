@@ -681,3 +681,58 @@ footer {
   .patient-details-layout,.print-slip-layout { grid-template-columns:1fr; }
   .overview-actions { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Reception overview redesign */
+.notice { padding:9px 13px; font-size:.94rem; }
+.reception-app { grid-template-columns:218px minmax(0,1fr); }
+.overview-page { display:grid; gap:16px; }
+.overview-header { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; padding:4px 2px 0; }
+.overview-header h2 { margin:4px 0 5px; font-size:2rem; line-height:1.05; letter-spacing:-.045em; }
+.overview-header p:last-child { margin:0; color:#667085; }
+.overview-kpis { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); overflow:hidden; border:1px solid rgba(17,24,39,.08); border-radius:18px; background:#fff; box-shadow:0 8px 28px rgba(17,24,39,.045); }
+.overview-kpis button { display:grid; gap:3px; min-width:0; padding:16px; border:0; border-right:1px solid #edf0f3; background:#fff; text-align:left; }
+.overview-kpis button:last-child { border-right:0; }
+.overview-kpis button:hover { background:#f8fafc; }
+.overview-kpis span { color:#667085; font-size:.86rem; font-weight:750; }
+.overview-kpis strong { font-size:1.8rem; line-height:1.05; letter-spacing:-.04em; }
+.overview-kpis small { color:#98a2b3; font-size:.78rem; }
+.overview-columns { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(320px,.75fr); gap:16px; align-items:start; }
+.text-button { border:0; background:transparent; color:var(--accent-dark); font-weight:800; }
+.overview-patient-list,.doctor-summary-list { display:grid; }
+.overview-patient-list button { display:grid; grid-template-columns:54px minmax(0,1fr) minmax(150px,.7fr); gap:13px; align-items:center; width:100%; padding:13px 2px; border:0; border-top:1px solid #edf0f3; background:transparent; text-align:left; }
+.overview-patient-list button:first-child { border-top:0; padding-top:2px; }
+.queue-token { display:grid; place-items:center; min-height:38px; border-radius:11px; background:var(--accent-soft); color:var(--accent-dark); font-weight:850; }
+.overview-patient-main strong,.overview-patient-main small,.overview-patient-doctor strong,.overview-patient-doctor small { display:block; }
+.overview-patient-main small,.overview-patient-doctor small { margin-top:3px; color:#667085; font-size:.84rem; }
+.overview-patient-doctor { text-align:right; }
+.doctor-summary-list button { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; padding:12px 2px; border:0; border-top:1px solid #edf0f3; background:transparent; text-align:left; }
+.doctor-summary-list button:first-child { border-top:0; padding-top:2px; }
+.doctor-summary-list strong,.doctor-summary-list small { display:block; }
+.doctor-summary-list small { margin-top:3px; color:#667085; }
+.queue-count { display:grid; place-items:center; width:34px; height:34px; border-radius:999px; background:#f1f5f9; color:#667085; font-weight:850; }
+.queue-count.active { background:var(--accent); color:#fff; }
+.patient-flow-panel { display:grid; grid-template-columns:240px minmax(0,1fr); gap:24px; align-items:center; }
+.patient-flow-panel h2 { margin:5px 0 0; font-size:1.35rem; letter-spacing:-.035em; }
+.patient-flow-panel ol { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; margin:0; padding:0; list-style:none; }
+.patient-flow-panel li { position:relative; display:grid; gap:4px; padding:4px 16px; border-left:1px solid #e5e7eb; }
+.patient-flow-panel li:first-child { border-left:0; }
+.patient-flow-panel span { color:#667085; font-size:.86rem; font-weight:750; }
+.patient-flow-panel strong { font-size:1.45rem; }
+@media (max-width:1100px) {
+  .overview-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .overview-kpis button:nth-child(3) { border-right:0; }
+  .overview-kpis button:nth-child(-n+3) { border-bottom:1px solid #edf0f3; }
+  .overview-columns { grid-template-columns:1fr; }
+  .patient-flow-panel { grid-template-columns:1fr; }
+}
+@media (max-width:680px) {
+  .overview-header { align-items:flex-start; flex-direction:column; }
+  .overview-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .overview-kpis button { border-bottom:1px solid #edf0f3; }
+  .overview-kpis button:nth-child(even) { border-right:0; }
+  .overview-patient-list button { grid-template-columns:48px minmax(0,1fr); }
+  .overview-patient-doctor { grid-column:2; text-align:left; }
+  .patient-flow-panel ol { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .patient-flow-panel li { border-left:0; padding-left:0; }
+}
