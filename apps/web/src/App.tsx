@@ -90,7 +90,7 @@ const roles: Record<Role, { label: string; icon: string; className: string; head
 };
 
 
-function printWithMode(mode: "print-slip" | "print-report") {
+function printWithMode(mode: "print-slip" | "print-report" | "print-completed-slip") {
   document.body.classList.add(mode);
   const cleanup = () => document.body.classList.remove(mode);
   window.addEventListener("afterprint", cleanup, { once: true });
@@ -211,7 +211,15 @@ function csvCell(value: string | number) {
 
 export default function App() {
   const [role, setRole] = useState<Role>("RECEPTION");
-  const [patients, setPatients] = useState<Patient[]>(seedPatients);
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    try {
+      const saved = window.localStorage.getItem("sasya-patient-flow-v2");
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length ? parsed : seedPatients;
+    } catch {
+      return seedPatients;
+    }
+  });
   const [selectedPatientId, setSelectedPatientId] = useState("p1");
   const [notice, setNotice] = useState("Sample frontend preview is ready. Try the full patient flow across the role screens.");
   const [apiStatus, setApiStatus] = useState("Checking API…");
@@ -222,6 +230,10 @@ export default function App() {
   const [loginMessage, setLoginMessage] = useState("");
 
   const selectedPatient = patients.find((patient) => patient.id === selectedPatientId) ?? patients[0];
+
+  useEffect(() => {
+    try { window.localStorage.setItem("sasya-patient-flow-v2", JSON.stringify(patients)); } catch { /* PDF may exceed browser storage; keep working in memory. */ }
+  }, [patients]);
   const selectedRole = roles[role];
 
   useEffect(() => {
@@ -705,6 +717,36 @@ function Reception({
                   )) : <p className="empty">No medicines prescribed yet.</p>}
                 </article>
               </section>
+              {selectedPatient.status === "completed" && (
+                <section className="completed-slip-wrap" aria-label="Completed patient output slip">
+                  <div className="completed-slip-card">
+                    <header className="completed-slip-head">
+                      <div><strong>Sasya</strong><small>Multispecialty Hospital</small></div>
+                      <div><strong>OP Visit Summary</strong><small>Completed patient output slip</small></div>
+                    </header>
+                    <div className="completed-slip-meta">
+                      <span>Patient ID: <strong>{selectedPatient.patientCode}</strong></span>
+                      <span>Visit ID: <strong>{selectedPatient.visitCode}</strong></span>
+                      <span>Date: <strong>{selectedPatient.visitDate}</strong></span>
+                      <span>Time: <strong>{selectedPatient.time}</strong></span>
+                    </div>
+                    <dl className="completed-slip-patient">
+                      <div><dt>Patient</dt><dd>{selectedPatient.name}</dd></div>
+                      <div><dt>Age / Gender</dt><dd>{selectedPatient.age} / {selectedPatient.gender}</dd></div>
+                      <div><dt>Place</dt><dd>{selectedPatient.place}</dd></div>
+                      <div><dt>Phone</dt><dd>{selectedPatient.phone}</dd></div>
+                      <div><dt>Department</dt><dd>{selectedPatient.department}</dd></div>
+                      <div><dt>Doctor</dt><dd>{selectedPatient.doctor}</dd></div>
+                    </dl>
+                    <section><h4>Complaint & Diagnosis</h4><p><strong>Complaint:</strong> {selectedPatient.complaint}</p><p><strong>Diagnosis:</strong> {selectedPatient.diagnosis || "—"}</p><p><strong>Advice:</strong> {selectedPatient.notes || "—"}</p></section>
+                    <section><h4>Lab Reports</h4>{selectedPatient.labOrders.length ? selectedPatient.labOrders.map((order) => <p key={order.id}><strong>{order.test}:</strong> {order.result || order.status} {order.flag ? `· ${order.flag}` : ""}{order.reportFileName ? ` · PDF: ${order.reportFileName}` : ""}</p>) : <p>No lab tests.</p>}</section>
+                    <section><h4>Medicines Given</h4>{selectedPatient.prescription.length ? selectedPatient.prescription.map((item, index) => <p key={`${item.medicine}-${index}`}><strong>{item.medicine}</strong> · {item.dosage} · {item.timing} · {item.days} day(s)</p>) : <p>No medicines.</p>}</section>
+                    <footer><span>Status: <strong>Completed ✓</strong></span><span>Doctor signature: __________________</span></footer>
+                    <p className="completed-slip-note">Please keep this slip for your next visit. Get well soon.</p>
+                  </div>
+                  <button type="button" className="button primary full" onClick={() => printWithMode("print-completed-slip")}>Print completed patient slip</button>
+                </section>
+              )}
               <div className="action-buttons">
                 <button type="button" className="button primary" onClick={() => setView("print-slip")}>Print OP Slip</button>
                 <button type="button" className="button secondary" onClick={() => setView("add-patient")}>+ Add Another Patient</button>
@@ -901,6 +943,24 @@ function Doctor({
     return patient.status === queueFilter;
   });
 
+  function moveToNextPatient() {
+    const next = patients.find((patient) => patient.id !== selectedPatient.id && (patient.status === "waiting_doctor" || patient.status === "report_ready"));
+    window.setTimeout(() => {
+      setSentConfirmation(null);
+      setSelectedTests([]);
+      setDraftPrescription([{ medicine: medicineCatalog[0], dosage: "1 tablet", timing: "Morning + Night", days: 3 }]);
+      if (next) {
+        onSelect(next.id);
+        setView("consultation");
+        setNotice(`Next patient: ${next.name} · ${next.visitCode}.`);
+      } else {
+        setQueueFilter("action");
+        setView("queue");
+        setNotice("No upcoming patients waiting for doctor action.");
+      }
+    }, 1700);
+  }
+
   function toggleTest(test: string) {
     setSelectedTests((current) => current.includes(test) ? current.filter((item) => item !== test) : [...current, test]);
   }
@@ -921,8 +981,9 @@ function Doctor({
       ],
     }));
     setNotice(`${selectedPatient.name} sent to lab for ${selectedTests.join(", ")}.`);
-    setSentConfirmation({ title: "Sent to Lab", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: selectedTests.join(", ") });
+    setSentConfirmation({ title: "Sent to Lab", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: `${selectedTests.join(", ")} · Opening next patient…` });
     setSelectedTests([]);
+    moveToNextPatient();
   }
 
   function sendToPharmacy() {
@@ -933,7 +994,8 @@ function Doctor({
     }
     updatePatient(selectedPatient.id, (patient) => ({ ...patient, status: "at_pharmacy", prescription: items }));
     setNotice(`Prescription for ${selectedPatient.name} sent to pharmacy.`);
-    setSentConfirmation({ title: "Prescription sent to Pharmacy", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: `${items.length} medicine(s) · ${items.map((item) => item.medicine).join(", ")}` });
+    setSentConfirmation({ title: "Prescription sent to Pharmacy", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: `${items.length} medicine(s) · ${items.map((item) => item.medicine).join(", ")} · Opening next patient…` });
+    moveToNextPatient();
   }
 
   const doctorCounts = {
@@ -1103,9 +1165,18 @@ function Lab({
       setNotice("Please choose a PDF lab report.");
       return;
     }
-    const reportFileUrl = URL.createObjectURL(file);
-    changeOrder(selected.patient.id, selected.order.id, { reportFileName: file.name, reportFileUrl });
-    setNotice(`${file.name} uploaded for ${selected.order.test}.`);
+    if (file.size > 3 * 1024 * 1024) {
+      setNotice("PDF is too large for this preview. Please upload a PDF below 3 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const reportFileUrl = typeof reader.result === "string" ? reader.result : "";
+      changeOrder(selected.patient.id, selected.order.id, { reportFileName: file.name, reportFileUrl });
+      setNotice(`${file.name} uploaded for ${selected.order.test}. Doctor and Reception can now open it.`);
+    };
+    reader.onerror = () => setNotice("Could not read this PDF. Please try again.");
+    reader.readAsDataURL(file);
   }
 
   function changeOrder(patientId: string, orderId: string, patch: Partial<LabOrder>) {

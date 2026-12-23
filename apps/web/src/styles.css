@@ -873,3 +873,34 @@ footer {
 @media (max-width:680px) {
   .visit-report-card dl div { grid-template-columns:1fr; gap:3px; }
 }
+
+
+/* Completed patient output slip */
+.completed-slip-wrap { display:grid; gap:12px; margin-top:16px; }
+.completed-slip-card { padding:22px; border:1px solid #d1d5db; border-radius:16px; background:#fff; color:#111827; box-shadow:0 12px 32px rgba(17,24,39,.08); }
+.completed-slip-head { display:flex; justify-content:space-between; gap:18px; padding-bottom:14px; border-bottom:3px double #111827; }
+.completed-slip-head strong,.completed-slip-head small { display:block; }
+.completed-slip-head > div:first-child strong { font-size:1.7rem; letter-spacing:-.04em; }
+.completed-slip-head > div:last-child { text-align:right; }
+.completed-slip-head small { margin-top:2px; color:#4b5563; }
+.completed-slip-meta { display:flex; flex-wrap:wrap; gap:8px 18px; padding:12px 0; border-bottom:1px solid #e5e7eb; font-size:.92rem; }
+.completed-slip-patient { display:grid; grid-template-columns:1fr 1fr; gap:9px 18px; margin:14px 0; }
+.completed-slip-patient div { display:grid; grid-template-columns:110px minmax(0,1fr); gap:10px; }
+.completed-slip-patient dt { color:#6b7280; font-weight:750; }
+.completed-slip-patient dd { margin:0; font-weight:700; }
+.completed-slip-card section { padding:12px 0; border-top:1px solid #e5e7eb; }
+.completed-slip-card h4 { margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; font-size:.82rem; }
+.completed-slip-card section p { margin:5px 0; line-height:1.45; }
+.completed-slip-card footer { display:flex; justify-content:space-between; gap:18px; padding-top:14px; border-top:1px solid #e5e7eb; }
+.completed-slip-note { margin:12px 0 0; text-align:center; color:#4b5563; font-weight:700; }
+@media print {
+  body.print-completed-slip * { visibility:hidden !important; }
+  body.print-completed-slip .completed-slip-card,
+  body.print-completed-slip .completed-slip-card * { visibility:visible !important; }
+  body.print-completed-slip .completed-slip-card { position:absolute; inset:12mm auto auto 12mm; width:186mm; border:1px solid #111827; border-radius:0; box-shadow:none; }
+}
+@media (max-width:680px) {
+  .completed-slip-head,.completed-slip-card footer { flex-direction:column; }
+  .completed-slip-head > div:last-child { text-align:left; }
+  .completed-slip-patient { grid-template-columns:1fr; }
+}
