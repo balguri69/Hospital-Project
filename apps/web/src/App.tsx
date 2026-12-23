@@ -282,7 +282,11 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!staffUser || staffUser.role === "ADMIN") return;
+    if (!staffUser) return;
+    if (staffUser.role === "ADMIN") {
+      setRole("RECEPTION");
+      return;
+    }
     if (staffUser.role && staffUser.role in roles) setRole(staffUser.role as Role);
   }, [staffUser]);
 
@@ -358,34 +362,16 @@ export default function App() {
           <ul>
             <li>✅ Staff login and API health</li>
             <li>🧪 Department screens use sample data</li>
-            <li>🔌 Backend connects module by module next</li>
+            <li>🔐 Dashboard access follows staff credentials</li>
           </ul>
         </aside>
       </section>
 
-      {staffUser.role === "ADMIN" ? (
-      <nav className="role-nav" aria-label="Admin department preview">
-        {(Object.keys(roles) as Role[]).map((item) => (
-          <button
-            key={item}
-            type="button"
-            className={`role-tab ${item === role ? "active" : ""}`}
-            onClick={() => setRole(item)}
-            aria-pressed={item === role}
-          >
-            <span aria-hidden="true">{roles[item].icon}</span>
-            <span>{roles[item].label}</span>
-            <small>{roleCount(item, counts, patients)}</small>
-          </button>
-        ))}
-      </nav>
-      ) : (
-        <div className="department-banner" role="status">
-          <span aria-hidden="true">{selectedRole.icon}</span>
-          <strong>{selectedRole.label} dashboard</strong>
-          <span>Opened from your staff credentials. Other departments are not available to this account.</span>
-        </div>
-      )}
+      <div className="department-banner" role="status">
+        <span aria-hidden="true">{selectedRole.icon}</span>
+        <strong>{selectedRole.label} dashboard</strong>
+        <span>Opened from your staff credentials. To open another department, log out and sign in with that department&apos;s account.</span>
+      </div>
 
       <div className="notice" role="status" aria-live="polite">{notice}</div>
 
