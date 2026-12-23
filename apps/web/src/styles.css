@@ -490,3 +490,24 @@ footer {
   .table-wrap { overflow: visible; }
   table { min-width: 0; font-size: 11px; }
 }
+
+@media print {
+  /* OP slip printing: show only the slip card, not the whole webpage. */
+  body.print-slip .shell > *:not(.workspace),
+  body.print-slip .workspace > *:not(.reception-grid),
+  body.print-slip .reception-grid > *:not(.slip),
+  body.print-slip .slip > *:not(.slip-card) { display: none !important; }
+  body.print-slip .workspace,
+  body.print-slip .reception-grid,
+  body.print-slip .slip { display: block !important; max-width: none; margin: 0; padding: 0; }
+  body.print-slip .slip-card {
+    width: 80mm;
+    margin: 0 auto;
+    padding: 14px;
+    border: 1px solid #111827;
+    border-radius: 0;
+    background: white;
+    box-shadow: none;
+  }
+  body.print-slip .slip dl div { grid-template-columns: 82px 1fr; }
+}
