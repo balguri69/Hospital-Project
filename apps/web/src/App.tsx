@@ -87,6 +87,15 @@ const roles: Record<Role, { label: string; icon: string; className: string; head
   },
 };
 
+
+function printWithMode(mode: "print-slip" | "print-report") {
+  document.body.classList.add(mode);
+  const cleanup = () => document.body.classList.remove(mode);
+  window.addEventListener("afterprint", cleanup, { once: true });
+  window.print();
+  window.setTimeout(cleanup, 1000);
+}
+
 const departments = ["General Medicine", "Paediatrics", "Gynaecology", "Orthopaedics"];
 const doctorsByDepartment: Record<string, string[]> = {
   "General Medicine": ["Dr. Asha Rao", "Dr. Vikram Reddy"],
@@ -534,7 +543,7 @@ function Reception({
           </dl>
           <p className="slip-note">Please wait for your name to be called.</p>
         </div>
-        <button type="button" className="button secondary full" onClick={() => window.print()}>Print slip preview</button>
+        <button type="button" className="button secondary full" onClick={() => printWithMode("print-slip")}>Print OP slip</button>
       </aside>
     </div>
   );
@@ -957,7 +966,7 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
       <div className="action-row export-row">
         <button type="button" className="button primary" onClick={exportExcel}>Download Excel sample</button>
         <button type="button" className="button secondary" onClick={exportCsv}>Download CSV</button>
-        <button type="button" className="button secondary" onClick={() => window.print()}>Print / Save PDF</button>
+        <button type="button" className="button secondary" onClick={() => printWithMode("print-report")}>Print / Save PDF</button>
       </div>
 
       <div className="table-wrap">
