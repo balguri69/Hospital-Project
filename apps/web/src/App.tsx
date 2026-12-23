@@ -12,6 +12,8 @@ interface LabOrder {
   status: LabStatus;
   result: string;
   flag: ResultFlag;
+  reportFileName?: string;
+  reportFileUrl?: string;
 }
 
 interface PrescriptionItem {
@@ -668,6 +670,41 @@ function Reception({
                 <div><dt>Doctor</dt><dd>{selectedPatient.doctor}</dd></div>
               </dl>
               <div className="complaint-box"><strong>Complaint</strong><p>{selectedPatient.complaint}</p></div>
+              <section className="visit-reports" aria-label="Complete visit reports">
+                <div className="visit-reports-heading">
+                  <div><p className="eyebrow">Patient reports</p><h3>Doctor, lab & pharmacy details</h3></div>
+                  <StatusBadge status={selectedPatient.status} />
+                </div>
+                <article className="visit-report-card">
+                  <h4>🩺 Doctor report</h4>
+                  <dl>
+                    <div><dt>Doctor</dt><dd>{selectedPatient.doctor} · {selectedPatient.department}</dd></div>
+                    <div><dt>Diagnosis</dt><dd>{selectedPatient.diagnosis || "Not entered yet"}</dd></div>
+                    <div><dt>Consultation notes</dt><dd>{selectedPatient.notes || "No notes entered"}</dd></div>
+                    <div><dt>History</dt><dd>{selectedPatient.history || "No history entered"}</dd></div>
+                  </dl>
+                </article>
+                <article className="visit-report-card">
+                  <h4>🧪 Lab reports</h4>
+                  {selectedPatient.labOrders.length ? selectedPatient.labOrders.map((order) => (
+                    <div className="visit-report-row" key={order.id}>
+                      <span><strong>{order.test}</strong><small>{order.status === "done" ? `${order.result} · ${order.flag}` : `Status: ${order.status}`}</small></span>
+                      {order.reportFileUrl ? <a className="button secondary" href={order.reportFileUrl} target="_blank" rel="noreferrer">Open PDF</a> : <span className="report-missing">No PDF uploaded</span>}
+                      {order.reportFileName && <small className="report-file-name">{order.reportFileName}</small>}
+                    </div>
+                  )) : <p className="empty">No lab tests ordered for this visit.</p>}
+                </article>
+                <article className="visit-report-card">
+                  <h4>💊 Pharmacy report</h4>
+                  <p className="pharmacy-report-status">{selectedPatient.status === "completed" ? "✅ Medicines given · Visit completed" : selectedPatient.status === "at_pharmacy" ? "⏳ Prescription waiting at pharmacy" : "Prescription not sent to pharmacy yet"}</p>
+                  {selectedPatient.prescription.length ? selectedPatient.prescription.map((item, index) => (
+                    <div className="visit-report-row" key={`${item.medicine}-${index}`}>
+                      <span><strong>{item.medicine}</strong><small>{item.dosage} · {item.timing} · {item.days} day(s)</small></span>
+                      <span>{selectedPatient.status === "completed" ? "Given" : "Pending"}</span>
+                    </div>
+                  )) : <p className="empty">No medicines prescribed yet.</p>}
+                </article>
+              </section>
               <div className="action-buttons">
                 <button type="button" className="button primary" onClick={() => setView("print-slip")}>Print OP Slip</button>
                 <button type="button" className="button secondary" onClick={() => setView("add-patient")}>+ Add Another Patient</button>
@@ -853,6 +890,7 @@ function Doctor({
   const [view, setView] = useState<"overview" | "queue" | "consultation" | "reports">("overview");
   const [queueFilter, setQueueFilter] = useState<"action" | "all" | VisitStatus>("action");
   const [selectedTests, setSelectedTests] = useState<string[]>([]);
+  const [sentConfirmation, setSentConfirmation] = useState<{ title: string; message: string; detail: string } | null>(null);
   const [draftPrescription, setDraftPrescription] = useState<PrescriptionItem[]>([
     { medicine: medicineCatalog[0], dosage: "1 tablet", timing: "Morning + Night", days: 3 },
   ]);
@@ -883,6 +921,7 @@ function Doctor({
       ],
     }));
     setNotice(`${selectedPatient.name} sent to lab for ${selectedTests.join(", ")}.`);
+    setSentConfirmation({ title: "Sent to Lab", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: selectedTests.join(", ") });
     setSelectedTests([]);
   }
 
@@ -894,6 +933,7 @@ function Doctor({
     }
     updatePatient(selectedPatient.id, (patient) => ({ ...patient, status: "at_pharmacy", prescription: items }));
     setNotice(`Prescription for ${selectedPatient.name} sent to pharmacy.`);
+    setSentConfirmation({ title: "Prescription sent to Pharmacy", message: `${selectedPatient.name} · ${selectedPatient.visitCode}`, detail: `${items.length} medicine(s) · ${items.map((item) => item.medicine).join(", ")}` });
   }
 
   const doctorCounts = {
@@ -978,7 +1018,7 @@ function Doctor({
             {selectedPatient.labOrders.map((order) => (
               <div className="report-row" key={order.id}>
                 <span>{order.test}</span>
-                <strong>{order.status === "done" ? `${order.result} · ${order.flag}` : order.status}</strong>
+                <span className="report-result-actions"><strong>{order.status === "done" ? `${order.result} · ${order.flag}` : order.status}</strong>{order.reportFileUrl && <a href={order.reportFileUrl} target="_blank" rel="noreferrer">Open lab PDF</a>}</span>
               </div>
             ))}
           </div>
@@ -1028,6 +1068,12 @@ function Doctor({
           <button type="button" className="button secondary" onClick={() => setDraftPrescription((rows) => [...rows, { medicine: medicineCatalog[0], dosage: "1 tablet", timing: "Morning + Night", days: 3 }])}>+ Add medicine</button>
           <button type="button" className="button primary" onClick={sendToPharmacy}>Send prescription to pharmacy →</button>
         </div>
+        {sentConfirmation && sentConfirmation.message.includes(selectedPatient.visitCode) && (
+          <div className="sent-confirmation" role="status" aria-live="polite">
+            <span className="sent-confirmation-icon" aria-hidden="true">✓</span>
+            <span><strong>{sentConfirmation.title}</strong><small>{sentConfirmation.message}</small><small>{sentConfirmation.detail}</small></span>
+          </div>
+        )}
       </section>
     </div>
       )}
@@ -1050,6 +1096,17 @@ function Lab({
   const orders = patients.flatMap((patient) => patient.labOrders.map((order) => ({ patient, order })));
   const [selectedOrderId, setSelectedOrderId] = useState(orders.find(({ order }) => order.status !== "done")?.order.id ?? "");
   const selected = orders.find(({ order }) => order.id === selectedOrderId) ?? orders[0];
+
+  function uploadReportPdf(file: File | undefined) {
+    if (!file || !selected) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      setNotice("Please choose a PDF lab report.");
+      return;
+    }
+    const reportFileUrl = URL.createObjectURL(file);
+    changeOrder(selected.patient.id, selected.order.id, { reportFileName: file.name, reportFileUrl });
+    setNotice(`${file.name} uploaded for ${selected.order.test}.`);
+  }
 
   function changeOrder(patientId: string, orderId: string, patch: Partial<LabOrder>) {
     updatePatient(patientId, (patient) => {
@@ -1156,6 +1213,15 @@ function Lab({
                     ))}
                   </div>
                 </fieldset>
+                <div className="lab-upload-box">
+                  <strong>Lab report PDF</strong>
+                  <p>{selected.order.reportFileName ? `Uploaded: ${selected.order.reportFileName}` : "Upload the signed lab report PDF for doctor and reception."}</p>
+                  <label className="button secondary upload-button">
+                    {selected.order.reportFileName ? "Replace PDF" : "Upload lab PDF"}
+                    <input type="file" accept="application/pdf,.pdf" onChange={(e) => uploadReportPdf(e.target.files?.[0])} />
+                  </label>
+                  {selected.order.reportFileUrl && <a className="text-button" href={selected.order.reportFileUrl} target="_blank" rel="noreferrer">Open uploaded PDF</a>}
+                </div>
                 <button type="button" className="button primary full" onClick={() => {
                   if (!selected.order.result.trim()) {
                     setNotice("Enter the result value before saving.");
@@ -1166,7 +1232,20 @@ function Lab({
                 }}>Save & send to doctor ✓</button>
               </div>
             )}
-            {selected.order.status === "done" && <p className="success-box">✅ Result sent: {selected.order.result} · {selected.order.flag}</p>}
+            {selected.order.status === "done" && (
+              <>
+                <p className="success-box">✅ Result sent: {selected.order.result} · {selected.order.flag}</p>
+                <div className="lab-upload-box">
+                  <strong>Lab report PDF</strong>
+                  <p>{selected.order.reportFileName ? `Uploaded: ${selected.order.reportFileName}` : "No PDF uploaded yet."}</p>
+                  <label className="button secondary upload-button">
+                    {selected.order.reportFileName ? "Replace PDF" : "Upload lab PDF"}
+                    <input type="file" accept="application/pdf,.pdf" onChange={(e) => uploadReportPdf(e.target.files?.[0])} />
+                  </label>
+                  {selected.order.reportFileUrl && <a className="text-button" href={selected.order.reportFileUrl} target="_blank" rel="noreferrer">Open uploaded PDF</a>}
+                </div>
+              </>
+            )}
           </>
         ) : <p className="empty">No lab tests yet.</p>}
       </aside>

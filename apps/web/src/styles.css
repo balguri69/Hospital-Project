@@ -839,3 +839,37 @@ footer {
   .department-kpis button { border-bottom:1px solid #edf0f3; }
   .department-kpis button:nth-child(even) { border-right:0; }
 }
+
+
+/* Animated send confirmation, lab PDF, reception complete reports */
+.sent-confirmation { display:flex; gap:14px; align-items:center; margin-top:16px; padding:16px; border:1px solid #bbf7d0; border-radius:16px; background:#f0fdf4; color:#14532d; animation:sentConfirmationIn .45s ease both; }
+.sent-confirmation-icon { display:grid; place-items:center; flex:0 0 46px; width:46px; height:46px; border-radius:50%; background:#16a34a; color:#fff; font-size:1.45rem; font-weight:900; animation:sentCheckPop .55s cubic-bezier(.2,1.6,.4,1) both; box-shadow:0 10px 24px rgba(22,163,74,.28); }
+.sent-confirmation strong,.sent-confirmation small { display:block; }
+.sent-confirmation small { margin-top:3px; color:#3f6212; }
+@keyframes sentConfirmationIn { from { opacity:0; transform:translateY(10px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes sentCheckPop { 0% { transform:scale(.4); } 70% { transform:scale(1.15); } 100% { transform:scale(1); } }
+.report-result-actions { display:grid; gap:4px; text-align:right; }
+.report-result-actions a { color:var(--accent-dark); font-weight:800; }
+.lab-upload-box { display:grid; gap:9px; padding:14px; border:1px dashed color-mix(in srgb,var(--accent) 45%,white); border-radius:14px; background:var(--accent-soft); }
+.lab-upload-box p { margin:0; color:#475467; line-height:1.45; overflow-wrap:anywhere; }
+.upload-button { position:relative; overflow:hidden; cursor:pointer; }
+.upload-button input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.visit-reports { display:grid; gap:12px; margin-top:16px; }
+.visit-reports-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.visit-reports-heading h3 { margin:4px 0 0; }
+.visit-report-card { padding:15px; border:1px solid #e5e7eb; border-radius:15px; background:#fff; }
+.visit-report-card h4 { margin:0 0 12px; }
+.visit-report-card dl { display:grid; gap:9px; margin:0; }
+.visit-report-card dl div { display:grid; grid-template-columns:150px minmax(0,1fr); gap:12px; }
+.visit-report-card dt { color:#667085; font-weight:750; }
+.visit-report-card dd { margin:0; overflow-wrap:anywhere; }
+.visit-report-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 14px; align-items:center; padding:11px 0; border-top:1px solid #edf0f3; }
+.visit-report-row:first-of-type { border-top:0; padding-top:0; }
+.visit-report-row strong,.visit-report-row small { display:block; }
+.visit-report-row small { margin-top:3px; color:#667085; }
+.report-missing { color:#98a2b3; font-size:.88rem; font-weight:700; }
+.report-file-name { grid-column:1 / -1; overflow-wrap:anywhere; }
+.pharmacy-report-status { margin:0 0 10px; font-weight:800; }
+@media (max-width:680px) {
+  .visit-report-card dl div { grid-template-columns:1fr; gap:3px; }
+}
