@@ -2,7 +2,9 @@
   "name": "hospital-project",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "dev:web": "npm run dev --workspace @hospital/web",
     "dev:api": "npm run dev --workspace @hospital/api",
@@ -13,5 +15,13 @@
     "db:migrate": "npm run db:migrate --workspace @hospital/api",
     "db:seed": "npm run db:seed --workspace @hospital/api"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "prisma@7.10.1": true
+  }
 }

@@ -40,6 +40,11 @@ Prerequisites: Node.js 20+, npm, and PostgreSQL 15+.
    npm install
    ```
 
+   Do **not** run `npm audit fix --force`. It can install breaking major
+   versions (for example, Prisma 8) that this project has not been migrated
+   to. The root `package.json` already approves the exact install scripts
+   needed by Prisma, esbuild, and fsevents for newer npm versions.
+
 2. Copy the environment example and edit the database URL and secrets:
 
    ```bash
