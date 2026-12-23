@@ -219,3 +219,20 @@ lsof -i :4000
 # This is normal when npm run dev is running.
 # Open a NEW terminal for other commands.
 # Do not press Ctrl + C unless you want to stop the website.
+
+
+--------------------------------------------------------------------
+9.7 Pulled latest code but website still shows old tabs
+--------------------------------------------------------------------
+# Check that the latest commit is present.
+git log --oneline -1
+
+# This should print 0 after the department-tab removal update.
+grep -c 'role-nav' apps/web/src/App.tsx
+
+# If it does not print 0, pull again.
+git pull origin main
+
+# Then stop the old dev server with Ctrl + C in its terminal,
+# start it again, and hard-refresh the browser with Cmd + Shift + R.
+npm run dev
