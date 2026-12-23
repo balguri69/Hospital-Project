@@ -1095,7 +1095,12 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [credentials, setCredentials] = useState<{ username: string; temporaryPassword: string; displayName: string; role: string } | null>(null);
+  const [credentials, setCredentials] = useState<{ username: string; temporaryPassword: string; passwordType?: string; displayName: string; role: string } | null>(null);
+  const [passwordMode, setPasswordMode] = useState<"generate" | "manual">("generate");
+  const [manualPassword, setManualPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordUser, setPasswordUser] = useState<StaffUserRecord | null>(null);
+  const [resetManualPassword, setResetManualPassword] = useState("");
   const [form, setForm] = useState({
     fullName: "", dateOfBirth: "", gender: "Female", phone: "", email: "", address: "",
     qualification: "", departmentName: departments[0], role: "RECEPTION",
@@ -1121,6 +1126,8 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
 
   async function createUser(event: FormEvent) {
     event.preventDefault();
+    if (passwordMode === "manual" && manualPassword.length < 8) { setError("Manual password must be at least 8 characters."); return; }
+    if (passwordMode === "manual" && manualPassword !== confirmPassword) { setError("Manual password and confirm password do not match."); return; }
     setSaving(true);
     setError("");
     try {
@@ -1128,14 +1135,15 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, manualPassword: passwordMode === "manual" ? manualPassword : "" }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not create staff user");
       setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
       setUsers((current) => { const next = [...current, data.user].sort((a, b) => a.displayName.localeCompare(b.displayName)); onUsersChange(next); return next; });
       setForm({ ...form, fullName: "", dateOfBirth: "", phone: "", email: "", address: "", qualification: "" });
-      setNotice(`${data.user.displayName} created. Share the generated username and temporary password privately.`);
+      setManualPassword(""); setConfirmPassword("");
+      setNotice(`${data.user.displayName} created. Share the username and ${data.credentials.passwordType === "manual" ? "manual" : "temporary"} password privately.`);
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Could not create staff user");
     } finally {
@@ -1143,14 +1151,15 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
     }
   }
 
-  async function resetPassword(user: StaffUserRecord) {
+  async function resetPassword(user: StaffUserRecord, manualPasswordValue = "") {
     setError("");
-    const response = await fetch(`/api/management/users/${user.id}/reset-password`, { method: "POST", credentials: "include" });
+    const response = await fetch(`/api/management/users/${user.id}/reset-password`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ manualPassword: manualPasswordValue }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) { setError(data.error || "Could not reset password"); return; }
     setCredentials({ ...data.credentials, displayName: data.user.displayName, role: data.user.role });
     setUsers((current) => { const next = current.map((item) => item.id === user.id ? data.user : item); onUsersChange(next); return next; });
-    setNotice(`New temporary password generated for ${user.displayName}.`);
+    setNotice(data.credentials.passwordType === "manual" ? `Manual password set for ${user.displayName}.` : `New temporary password generated for ${user.displayName}.`);
+    setPasswordUser(null); setResetManualPassword("");
   }
 
   async function toggleActive(user: StaffUserRecord) {
@@ -1199,13 +1208,13 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
           <div>
             <p className="eyebrow">Login details created</p>
             <h3>{credentials.displayName} · {credentials.role}</h3>
-            <p>Share these privately with this staff member. The password is shown only now; use Reset password if it is lost.</p>
+            <p>Share these privately with this staff member. {credentials.passwordType === "manual" ? "This is the manual password you set." : "The temporary password is shown only now; use Reset password if it is lost."}</p>
           </div>
           <dl>
             <div><dt>Username</dt><dd>{credentials.username}</dd></div>
-            <div><dt>Temporary password</dt><dd>{credentials.temporaryPassword}</dd></div>
+            <div><dt>{credentials.passwordType === "manual" ? "Manual password" : "Temporary password"}</dt><dd>{credentials.temporaryPassword}</dd></div>
           </dl>
-          <button type="button" className="button secondary" onClick={() => navigator.clipboard?.writeText(`Username: ${credentials.username}\nTemporary password: ${credentials.temporaryPassword}`)}>Copy login details</button>
+          <button type="button" className="button secondary" onClick={() => navigator.clipboard?.writeText(`Username: ${credentials.username}\nPassword: ${credentials.temporaryPassword}`)}>Copy login details</button>
         </div>
       )}
 
@@ -1237,7 +1246,20 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
           <label>Email <span className="optional">(optional)</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.com" /></label>
           <label className="wide">Qualification <span className="optional">(optional)</span><input value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} placeholder="Example: MBBS, B.Sc MLT, B.Pharm" /></label>
           <label className="wide">Address <span className="optional">(optional)</span><textarea rows={2} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Staff address" /></label>
-          <button className="button primary wide" type="submit" disabled={saving}>{saving ? "Creating user…" : "Create user & generate login"}</button>
+          <fieldset className="wide password-mode">
+            <legend>Password</legend>
+            <div className="segmented" aria-label="Password option">
+              <button type="button" className={passwordMode === "generate" ? "active" : ""} onClick={() => setPasswordMode("generate")}>Generate temporary password</button>
+              <button type="button" className={passwordMode === "manual" ? "active" : ""} onClick={() => setPasswordMode("manual")}>Set manual password</button>
+            </div>
+            {passwordMode === "manual" && (
+              <div className="manual-password-grid">
+                <label>Manual password<input required type="password" minLength={8} value={manualPassword} onChange={(e) => setManualPassword(e.target.value)} placeholder="Minimum 8 characters" autoComplete="new-password" /></label>
+                <label>Confirm password<input required type="password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repeat password" autoComplete="new-password" /></label>
+              </div>
+            )}
+          </fieldset>
+          <button className="button primary wide" type="submit" disabled={saving}>{saving ? "Creating user…" : passwordMode === "manual" ? "Create user with manual password" : "Create user & generate login"}</button>
         </form>}
 
         {view === "staff-users" && <div className="staff-user-list" aria-label="Staff users">
@@ -1271,9 +1293,17 @@ function StaffUsers({ view, initialCategory = "ALL", setNotice, onUsersChange }:
               </div>
               <span className={user.isActive ? "user-status active" : "user-status"}>{user.isActive ? "Active" : "Inactive"}</span>
               <div className="staff-user-actions">
-                <button type="button" onClick={() => void resetPassword(user)}>Reset password</button>
+                <button type="button" onClick={() => void resetPassword(user)}>Generate new password</button>
+                <button type="button" onClick={() => { setPasswordUser(passwordUser?.id === user.id ? null : user); setResetManualPassword(""); }}>Set manual password</button>
                 <button type="button" onClick={() => void toggleActive(user)}>{user.isActive ? "Deactivate" : "Activate"}</button>
               </div>
+              {passwordUser?.id === user.id && (
+                <form className="manual-reset-form" onSubmit={(event) => { event.preventDefault(); if (resetManualPassword.length < 8) { setError("Manual password must be at least 8 characters."); return; } void resetPassword(user, resetManualPassword); }}>
+                  <label>New manual password for {user.displayName}<input required type="password" minLength={8} value={resetManualPassword} onChange={(e) => setResetManualPassword(e.target.value)} placeholder="Minimum 8 characters" autoComplete="new-password" /></label>
+                  <button type="submit" className="button primary">Save manual password</button>
+                  <button type="button" className="button secondary" onClick={() => setPasswordUser(null)}>Cancel</button>
+                </form>
+              )}
             </article>
           ))}
           {!loading && filteredUsers.length === 0 && <p className="empty">No {selectedCategory.label.toLowerCase()} users found.</p>}

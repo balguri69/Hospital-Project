@@ -26,6 +26,7 @@ const createStaffUserSchema = z.object({
   qualification: z.string().trim().max(100).optional().or(z.literal("")),
   departmentName: z.string().trim().max(100).optional().or(z.literal("")),
   role: staffRoleSchema,
+  manualPassword: z.string().min(8).max(72).optional().or(z.literal("")),
 });
 
 function publicStaffUser(user: {
@@ -143,7 +144,7 @@ export function createApp() {
       ? await prisma.department.upsert({ where: { name: data.departmentName }, update: {}, create: { name: data.departmentName } })
       : null;
     const username = await uniqueUsername(data.fullName, data.role);
-    const password = temporaryPassword();
+    const password = data.manualPassword || temporaryPassword();
     const user = await prisma.user.create({
       data: {
         username,
@@ -163,7 +164,7 @@ export function createApp() {
     await prisma.auditLog.create({
       data: { actorId: req.user?.id, action: "STAFF_USER_CREATED", entityType: "User", entityId: user.id, metadata: { username, role: user.role } },
     });
-    return res.status(201).json({ user: publicStaffUser(user), credentials: { username, temporaryPassword: password } });
+    return res.status(201).json({ user: publicStaffUser(user), credentials: { username, temporaryPassword: password, passwordType: data.manualPassword ? "manual" : "temporary" } });
     } catch (error) {
       console.error("Failed to create staff user", error);
       return res.status(500).json({ error: "Could not create staff user. Please restart the local server and run the database setup command in Section 11, then try again." });
@@ -174,7 +175,9 @@ export function createApp() {
     const existing = await prisma.user.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) return res.status(404).json({ error: "Staff user not found" });
     if (existing.role === "ADMIN" && req.user?.role !== "ADMIN") return res.status(403).json({ error: "Only admin can reset an admin password" });
-    const password = temporaryPassword();
+    const parsed = z.object({ manualPassword: z.string().min(8).max(72).optional().or(z.literal("")) }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: "Manual password must be at least 8 characters" });
+    const password = parsed.data.manualPassword || temporaryPassword();
     const user = await prisma.user.update({
       where: { id: existing.id },
       data: { passwordHash: await bcrypt.hash(password, 12), isActive: true },
@@ -183,7 +186,7 @@ export function createApp() {
     await prisma.auditLog.create({
       data: { actorId: req.user?.id, action: "STAFF_PASSWORD_RESET", entityType: "User", entityId: user.id, metadata: { username: user.username } },
     });
-    return res.json({ user: publicStaffUser(user), credentials: { username: user.username, temporaryPassword: password } });
+    return res.json({ user: publicStaffUser(user), credentials: { username: user.username, temporaryPassword: password, passwordType: parsed.data.manualPassword ? "manual" : "temporary" } });
   });
 
   app.patch("/api/management/users/:id/active", ...managementOnly, async (req, res) => {

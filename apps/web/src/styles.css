@@ -809,3 +809,14 @@ footer {
   .staff-user-list-heading,.staff-list-tools { align-items:stretch; flex-direction:column; }
   .staff-list-tools input { width:100%; }
 }
+
+
+/* Manual staff passwords */
+.password-mode { margin:0; padding:14px; border:1px solid #e5e7eb; border-radius:14px; }
+.password-mode legend { padding:0 6px; font-weight:800; }
+.password-mode .segmented { margin-bottom:0; }
+.manual-password-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+.manual-reset-form { display:grid; grid-template-columns:minmax(240px,1fr) auto auto; gap:12px; align-items:end; grid-column:1 / -1; padding:14px; border-radius:14px; background:#f8fafc; }
+@media (max-width:680px) {
+  .manual-password-grid,.manual-reset-form { grid-template-columns:1fr; }
+}
