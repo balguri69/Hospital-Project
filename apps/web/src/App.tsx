@@ -939,7 +939,7 @@ function Management({ patients, setNotice }: { patients: Patient[]; setNotice: (
   const [department, setDepartment] = useState("all");
   const [status, setStatus] = useState("all");
 
-  const filtered = todayPatients.filter((patient) => {
+  const filtered = patients.filter((patient) => {
     const inRange =
       range === "today" ? patient.visitDate === dateDaysAgo(0)
       : range === "week" ? patient.visitDate >= dateDaysAgo(7)
